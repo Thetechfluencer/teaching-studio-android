@@ -1,0 +1,7 @@
+build/
+*.keystore
+*.jks
+.keystore-pass
+.env*
+*.apk
+res/mipmap-xxxhdpi/ic_launcher.png
