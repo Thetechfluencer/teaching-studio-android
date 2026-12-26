@@ -44,3 +44,10 @@ D. Teaching: [ ] new lesson/autosave  [ ] pages/bookmarks/thumbnails  [ ] formul
 E. Recording/comms: [ ] record start/stop, MP4 plays, mic audible  [ ] voice note record/play/rename/export  [ ] WhatsApp export  [ ] Meet share + return without crash
 F. Data safety: [ ] old TS1/TS2 lessons open  [ ] new lesson saves/reopens  [ ] backup import  [ ] update preserves lessons
 G. Performance: [ ] long handwriting responsive  [ ] large PDF safe  [ ] no critical crashes
+
+## v2.1 verification (26 Dec 2026)
+- Unit tests: 79 passed, 0 failed (`./tests/run-tests.sh`), including 11 new StudioTools checks.
+- Build: compile/d8/zipalign clean; apksigner v2+v3 verified; badging versionCode 5 / versionName 2.1, minSdk 26, targetSdk 35.
+- Signer certificate SHA-256 identical to v2.0, so v2.1 installs over v2.0 keeping lessons.
+- APK SHA-256 recorded in `releases/SHA256SUMS` and `releases/version.json`; base64 release file decodes to the same SHA-256.
+- Still needs Praise's Galaxy A07 check: Lesson Pack page creation, parent-report WhatsApp share, quick-quiz countdown, unit-tool insert, Exam Focus enter/exit, Deco 640 writing.

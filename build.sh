@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 export JAVA_HOME="$HOME/workspace/android-tools/jdk17"; export PATH="$JAVA_HOME/bin:$PATH"
 BT="$HOME/workspace/android-tools/sdk/build-tools/35.0.0"
 ANDROID_JAR="$HOME/workspace/android-tools/sdk/platforms/android-35/android.jar"
-OUT="$HOME/workspace/your_files/Teaching-Studio-Android-v2.0.apk"
+OUT="$HOME/workspace/your_files/Teaching-Studio-Android-v2.1.apk"
 if [ ! -f res/mipmap-xxxhdpi/ic_launcher.png ] && [ -f res/mipmap-xxxhdpi/ic_launcher.png.b64 ]; then base64 -d res/mipmap-xxxhdpi/ic_launcher.png.b64 > res/mipmap-xxxhdpi/ic_launcher.png; fi
 rm -rf build; mkdir -p build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
@@ -14,6 +14,7 @@ rm -rf build; mkdir -p build/classes build/dex
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
 KS_PASS="${TEACHING_STUDIO_KS_PASS:-}"
+if [ -z "$KS_PASS" ] && [ -f .keystore-pass ]; then KS_PASS="$(cat .keystore-pass)"; fi
 if [ -z "$KS_PASS" ]; then read -r -s -p "Keystore password: " KS_PASS; echo; fi
 if [ ! -f teaching-studio.keystore ]; then "$JAVA_HOME/bin/keytool" -genkeypair -keystore teaching-studio.keystore -alias studio -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Effiong Praise Edet, O=Next-Gen Scholars Academy, C=NG"; fi
 "$BT/apksigner" sign --ks teaching-studio.keystore --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" --out "$OUT" build/aligned.apk

@@ -1,0 +1,60 @@
+package com.praise.teachingstudio;
+import java.util.Locale;
+/** Pure, testable v2.1 teaching helpers: lesson packs, reports, quiz timing and unit tools. */
+class StudioTools{
+ static String clean(String s,String fallback){if(s==null)return fallback;s=s.trim().replaceAll("\\s+"," ");return s.isEmpty()?fallback:s;}
+ static int clampMinutes(int m){return Math.max(10,Math.min(180,m<=0?60:m));}
+ static String[] lessonPackPages(String subject,String topic,String level,int minutes){
+  subject=clean(subject,"General Science");topic=clean(topic,"Today's topic");level=clean(level,"Exam class");minutes=clampMinutes(minutes);
+  int starter=Math.max(3,Math.round(minutes*0.10f)),teach=Math.max(10,Math.round(minutes*0.40f)),practice=Math.max(8,Math.round(minutes*0.30f)),check=Math.max(5,minutes-starter-teach-practice);
+  return new String[]{
+   topic+"\n"+subject+" • "+level+" • "+minutes+" minutes\n\nBy the end, you will be able to:\n1. Explain the key idea in your own words.\n2. Apply it accurately to exam-style questions.\n3. Avoid the common trap and check your answer.",
+   "STARTER  ("+starter+" min)\n\nQuick recall — no notes:\n1. What do you already know about "+topic+"?\n2. Which formula, definition or diagram belongs here?\n3. What part usually confuses you?\n\nTeacher: diagnose first, then teach the gap.",
+   "TEACH  ("+teach+" min)\n\nKey idea:\n\nWorked example:\nGiven:\nFormula / method:\nSubstitute:\nAnswer with unit / conclusion:\n\nExam trap to avoid:",
+   "GUIDED PRACTICE  ("+practice+" min)\n\nTry now — show every step:\n\nQ1.\n\nQ2.\n\nMark-scheme check:\n☐ Correct method   ☐ Correct substitution\n☐ Correct unit/sign   ☐ Final answer clear",
+   "EXIT CHECK  ("+check+" min)\n\nAnswer independently:\n\n\nConfidence:  1  2  3  4  5\nOne thing I still need to practise:\n\nHomework set:  Yes / No"
+  };
+ }
+ static String homeworkReport(String student,String subject,String topic,String strengths,String improve,String homework,String due){
+  student=clean(student,"Student");subject=clean(subject,"Lesson");topic=clean(topic,"today's topic");
+  strengths=clean(strengths,"Good effort and participation in class.");improve=clean(improve,"Keep practising timed questions and show every step.");
+  homework=clean(homework,"Complete the practice questions from today's lesson.");due=clean(due,"before our next lesson");
+  return "Hello, this is Praise from Next-Gen Scholars Academy.\n\n"+student+" studied "+topic+" in "+subject+" today.\n\nWhat went well: "+strengths+"\n\nNext step: "+improve+"\n\nHomework: "+homework+"\nPlease submit "+due+".\n\nThank you for your support.";
+ }
+ static int quizSeconds(int questions,int secondsEach){return Math.max(30,Math.min(7200,Math.max(1,questions)*Math.max(10,secondsEach)));}
+ static String formatClock(long seconds){seconds=Math.max(0,seconds);long m=seconds/60,s=seconds%60;return String.format(Locale.US,"%d:%02d",m,s);}
+ static double convert(double value,String from,String to){
+  from=clean(from,"").toLowerCase(Locale.US);to=clean(to,"").toLowerCase(Locale.US);
+  java.util.HashMap<String,Double> f=new java.util.HashMap<>();
+  // length to metres
+  f.put("mm",0.001);f.put("cm",0.01);f.put("m",1.0);f.put("km",1000.0);
+  // mass to kilograms (separate family checked below)
+  java.util.HashMap<String,Double> mass=new java.util.HashMap<>();mass.put("mg",0.000001);mass.put("g",0.001);mass.put("kg",1.0);mass.put("t",1000.0);
+  java.util.HashMap<String,Double> time=new java.util.HashMap<>();time.put("ms",0.001);time.put("s",1.0);time.put("min",60.0);time.put("h",3600.0);
+  java.util.HashMap<String,Double> vol=new java.util.HashMap<>();vol.put("ml",0.001);vol.put("l",1.0);vol.put("m3",1000.0);
+  java.util.HashMap<String,Double>[] families=new java.util.HashMap[]{f,mass,time,vol};
+  for(java.util.HashMap<String,Double> fam:families)if(fam.containsKey(from)&&fam.containsKey(to))return value*fam.get(from)/fam.get(to);
+  if(from.equals("km/h")&&to.equals("m/s"))return value/3.6;
+  if(from.equals("m/s")&&to.equals("km/h"))return value*3.6;
+  if(from.equals("c")&&to.equals("k"))return value+273.15;
+  if(from.equals("k")&&to.equals("c"))return value-273.15;
+  throw new IllegalArgumentException("Choose units from the same family");
+ }
+ static String significantFigures(double value,int figures){
+  figures=Math.max(1,Math.min(10,figures));if(value==0)return "0";
+  int digits=(int)Math.floor(Math.log10(Math.abs(value)))+1;
+  int decimals=Math.max(0,figures-digits);
+  String out=String.format(Locale.US,"%."+decimals+"f",value);
+  if(decimals==0&&digits>figures){double scale=Math.pow(10,digits-figures);out=String.format(Locale.US,"%.0f",Math.round(value/scale)*scale);}
+  return out;
+ }
+ static String standardForm(double value){
+  if(value==0)return "0";int exp=(int)Math.floor(Math.log10(Math.abs(value)));double mantissa=value/Math.pow(10,exp);
+  return String.format(Locale.US,"%.3f × 10^%d",mantissa,exp);
+ }
+ static String safeFileName(String title,String suffix){
+  String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
+  if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");
+  return base+"-"+clean(suffix,"lesson").replaceAll("[^A-Za-z0-9]+","-");
+ }
+}

@@ -121,6 +121,22 @@ public class TestMain{
   int chromeLandscape=52+30+18+0+60; // secondary auto-hidden in landscape
   check("layout 360dp landscape board >=180dp",360-chromeLandscape>=180);
 
+  // v2.1 StudioTools
+  String[] pack=StudioTools.lessonPackPages("Physics","Waves","IGCSE",60);
+  check("lesson pack 5 pages",pack.length==5&&pack[0].contains("Waves")&&pack[4].contains("EXIT CHECK"));
+  check("lesson pack clamps minutes",StudioTools.lessonPackPages("Maths","Algebra","GCSE",5)[0].contains("10 minutes"));
+  String report=StudioTools.homeworkReport("Ada","Chemistry","Acids","","","Questions 1-5","Friday");
+  check("parent report",report.contains("Ada studied Acids")&&report.contains("Questions 1-5")&&report.contains("Next-Gen"));
+  check("quiz seconds",StudioTools.quizSeconds(10,90)==900&&StudioTools.formatClock(900).equals("15:00"));
+  check("convert km/h",Math.abs(StudioTools.convert(36,"km/h","m/s")-10)<1e-9);
+  check("convert cm",Math.abs(StudioTools.convert(250,"cm","m")-2.5)<1e-9);
+  check("convert temp",Math.abs(StudioTools.convert(25,"c","k")-298.15)<1e-9);
+  boolean rejected=false;try{StudioTools.convert(1,"m","kg");}catch(IllegalArgumentException e){rejected=true;}
+  check("convert rejects mixed family",rejected);
+  check("sig figs",StudioTools.significantFigures(12345,3).equals("12300")&&StudioTools.significantFigures(0.004567,2).equals("0.0046"));
+  check("standard form",StudioTools.standardForm(45600).startsWith("4.560"));
+  check("safe filename",StudioTools.safeFileName("Waves: speed/time?","PDF export").equals("Waves-speed-time-PDF-export"));
+
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

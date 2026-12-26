@@ -1,4 +1,4 @@
-# Remaining limitations (v2.0) — honest list
+# Remaining limitations (v2.1) — honest list
 - Native Java/Android Canvas (no Kotlin/Compose/WebView, no external libraries): genuine native APK, ≈144 KB, offline-first.
 - Deco 640 pressure/tilt/buttons/hover depend on what the Samsung Android HID driver exposes. The app reports real values in Diagnostics, applies pressure curves only to real pressure, supports configurable button actions and per-orientation calibration, and never simulates hardware readings. Physical Galaxy A07 + Deco 640 testing is still Praise's final proof — not claimed as passed.
 - Palm rejection is stylus-priority based on Android tool type (finger ignored while stylus is down / just lifted, optional stylus-only writing). If the driver reports the pen as a finger, palm rejection cannot distinguish it; Diagnostics shows the reported tool type.

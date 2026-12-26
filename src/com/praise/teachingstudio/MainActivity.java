@@ -3,12 +3,12 @@ import android.Manifest;import android.app.*;import android.content.*;import and
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
  BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow;FrameLayout root,boardFrame;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=true;
- boolean dark=true,live=false;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
+ boolean dark=true,live=false,focusMode=false;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=4;static final String VERSION_NAME="2.0";
+ static final int VERSION_CODE=5;static final String VERSION_NAME="2.1";
  TextView liveChip;LinearLayout liveNav;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -30,6 +30,8 @@ public class MainActivity extends Activity{
   column.addView(statusView,new LinearLayout.LayoutParams(-1,dp(18)));
   boardFrame=new FrameLayout(this);boardFrame.addView(board,new FrameLayout.LayoutParams(-1,-1));
   column.addView(boardFrame,new LinearLayout.LayoutParams(-1,0,1));
+  focusExitBtn=new Button(this);focusExitBtn.setText("Exit focus");focusExitBtn.setAllCaps(false);focusExitBtn.setContentDescription("Exit exam focus mode");focusExitBtn.setVisibility(View.GONE);focusExitBtn.setOnClickListener(v->setFocusMode(false));
+  FrameLayout.LayoutParams focusLp=new FrameLayout.LayoutParams(-2,dp(48),Gravity.TOP|Gravity.RIGHT);focusLp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(focusExitBtn,focusLp);
   toolScroll=wrapScroll(toolBar);column.addView(toolScroll,new LinearLayout.LayoutParams(-1,dp(52)));
   column.addView(primaryBar,new LinearLayout.LayoutParams(-1,dp(60)));
   // Safe insets: keep all chrome clear of status bar, nav bar/gesture bar and cutout.
@@ -81,6 +83,7 @@ public class MainActivity extends Activity{
   btn(topBar,"Export",v->exportDialog());
   btn(topBar,"Tools",v->toolsDialog());
   btn(topBar,"Timer",v->timerDialog());
+  btn(topBar,"Lesson Pack",v->lessonPackDialog());
   btn(topBar,"Split",v->splitDialog());
   btn(topBar,"Formulas",v->formulaDialog());
   btn(topBar,"Questions",v->questionDialog());
@@ -121,10 +124,10 @@ public class MainActivity extends Activity{
   homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
   TextView h=new TextView(this);h.setText("Professional Teaching Studio\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
   TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
-  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
+  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
   for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
-   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "help":helpDialog();break;}});}
+   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "help":helpDialog();break;}});}
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(homePanel,lp);
  }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
@@ -380,14 +383,66 @@ public class MainActivity extends Activity{
  }
  int slideNum(String s){try{return Integer.parseInt(s.replaceAll("\\D+",""));}catch(Exception e){return 0;}}
  void toolsDialog(){
-  String[] acts={"Mathematics toolbox","Physics toolbox","Chemistry toolbox","Periodic table (118 elements)","Graphing calculator (multi-graph)","Scientific calculator","Formula library (searchable)","Question bank (search & filters)","Chemical equation balancer","Chemistry calculation assistant","Timer / countdown","Split screen","Voice notes","Symbols & Greek letters","Selected object / multi-select","Templates","PDF studio","Deco 640 setup wizard","Help & guides"};
+  String[] acts={"Mathematics toolbox","Physics toolbox","Chemistry toolbox","Periodic table (118 elements)","Graphing calculator (multi-graph)","Scientific calculator","Formula library (searchable)","Question bank (search & filters)","Chemical equation balancer","Chemistry calculation assistant","Lesson Pack generator","Homework & parent report","Quick quiz timer","Unit converter & significant figures","Exam Focus Mode","Timer / countdown","Split screen","Voice notes","Symbols & Greek letters","Selected object / multi-select","Templates","PDF studio","Deco 640 setup wizard","Help & guides"};
   new AlertDialog.Builder(this).setTitle("Teaching Tools").setItems(acts,(d,w)->{
    switch(w){case 0:mathsDialog();break;case 1:physicsDialog();break;case 2:chemistryDialog();break;case 3:periodicDialog();break;
     case 4:graphDialog();break;case 5:calculatorDialog();break;case 6:formulaDialog();break;case 7:questionDialog();break;
-    case 8:balancerDialog();break;case 9:chemCalcDialog();break;case 10:timerDialog();break;case 11:splitDialog();break;
-    case 12:voiceDialog();break;case 13:symbolsDialog();break;case 14:selectedDialog();break;case 15:templatesDialog();break;
-    case 16:pdfStudioDialog();break;case 17:decoWizard();break;default:helpDialog();}
+    case 8:balancerDialog();break;case 9:chemCalcDialog();break;case 10:lessonPackDialog();break;case 11:homeworkReportDialog();break;case 12:quickQuizDialog();break;case 13:unitToolsDialog();break;case 14:setFocusMode(true);break;case 15:timerDialog();break;case 16:splitDialog();break;
+    case 17:voiceDialog();break;case 18:symbolsDialog();break;case 19:selectedDialog();break;case 20:templatesDialog();break;
+    case 21:pdfStudioDialog();break;case 22:decoWizard();break;default:helpDialog();}
   }).show();
+ }
+
+ EditText field(String hint,String value){EditText e=new EditText(this);e.setHint(hint);e.setText(value);e.setSingleLine(false);e.setMinHeight(dp(48));return e;}
+ LinearLayout form(EditText... fields){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(18),dp(6),dp(18),dp(6));for(EditText e:fields)l.addView(e);return l;}
+ void lessonPackDialog(){
+  EditText topic=field("Topic (e.g. Quadratic equations)",board.lesson.title.equals("Untitled lesson")?"":board.lesson.title);
+  EditText subject=field("Subject",board.lesson.subject);EditText level=field("Class / exam (e.g. IGCSE, WAEC, JAMB, A-Level)","IGCSE / GCSE");EditText mins=field("Lesson minutes","60");mins.setInputType(InputType.TYPE_CLASS_NUMBER);
+  new AlertDialog.Builder(this).setTitle("Lesson Pack generator").setMessage("Creates 5 ready pages: objectives, starter, teach, guided practice and exit check. Your current pages are kept.").setView(form(topic,subject,level,mins))
+   .setPositiveButton("Create 5 pages",(d,w)->{int m=60;try{m=Integer.parseInt(mins.getText().toString().trim());}catch(Exception ignored){}
+    String[] pages=StudioTools.lessonPackPages(subject.getText().toString(),topic.getText().toString(),level.getText().toString(),m);
+    board.pushUndo();int start=board.lesson.pages.size();
+    String[] names={"Objectives","Starter","Teach","Guided practice","Exit check"};
+    for(int i=0;i<pages.length;i++){Page pg=new Page();pg.name=names[i];pg.bg=i==0?"white":(i==2?"graph":"ruled");board.lesson.pages.add(pg);board.lesson.current=start+i;Obj o=new Obj(Obj.TEXT);o.text=pages[i];o.color=Color.rgb(13,27,48);o.textSize=38;o.x=40;o.y=40;o.w=980;o.h=620;pg.objs.add(o);}
+    board.lesson.title=StudioTools.clean(topic.getText().toString(),board.lesson.title);board.lesson.subject=StudioTools.clean(subject.getText().toString(),board.lesson.subject);board.lesson.current=start;board.resetView();updateLabels();scheduleSave();showHome(false);toast("Lesson Pack ready — 5 pages added");})
+   .setNegativeButton("Cancel",null).show();
+ }
+ void homeworkReportDialog(){
+  EditText student=field("Student name",board.lesson.student);EditText subject=field("Subject",board.lesson.subject);EditText topic=field("Topic taught",board.lesson.title);
+  EditText strengths=field("What went well","");EditText improve=field("Next step / area to improve","");EditText homework=field("Homework","");EditText due=field("Due (e.g. Friday, before next lesson)","before our next lesson");
+  new AlertDialog.Builder(this).setTitle("Homework & parent report").setView(form(student,subject,topic,strengths,improve,homework,due))
+   .setPositiveButton("Create report",(d,w)->{String report=StudioTools.homeworkReport(student.getText().toString(),subject.getText().toString(),topic.getText().toString(),strengths.getText().toString(),improve.getText().toString(),homework.getText().toString(),due.getText().toString());
+    new AlertDialog.Builder(this).setTitle("Ready to send").setMessage(report)
+     .setPositiveButton("WhatsApp",(dd,ww)->shareText(report,"com.whatsapp"))
+     .setNeutralButton("Copy",(dd,ww)->{ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("Parent report",report));toast("Report copied");})
+     .setNegativeButton("Share",(dd,ww)->shareText(report,null)).show();})
+   .setNegativeButton("Cancel",null).show();
+ }
+ void shareText(String text,String pkg){try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);if(pkg!=null)i.setPackage(pkg);startActivity(Intent.createChooser(i,"Send report"));}catch(Exception e){try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"Send report"));}catch(Exception ex){toast("No app available to share");}}}
+ void quickQuizDialog(){
+  String[] acts={"5 questions • 1 minute each","10 questions • 1 minute each","10 questions • 2 minutes each","20 questions • 2 minutes each","Custom questions and seconds…"};
+  new AlertDialog.Builder(this).setTitle("Quick quiz timer").setItems(acts,(d,w)->{
+   if(w<4){int[] q={5,10,10,20};int[] sec={60,60,120,120};startCountdown(StudioTools.quizSeconds(q[w],sec[w])*1000L);timerName="Quick quiz • "+q[w]+" questions";toast(timerName+" — "+StudioTools.formatClock(StudioTools.quizSeconds(q[w],sec[w])));}
+   else{EditText qs=field("Number of questions","10");qs.setInputType(InputType.TYPE_CLASS_NUMBER);EditText ss=field("Seconds per question","90");ss.setInputType(InputType.TYPE_CLASS_NUMBER);
+    new AlertDialog.Builder(this).setTitle("Custom quick quiz").setView(form(qs,ss)).setPositiveButton("Start",(dd,ww)->{try{int q=Integer.parseInt(qs.getText().toString().trim()),sec=Integer.parseInt(ss.getText().toString().trim());startCountdown(StudioTools.quizSeconds(q,sec)*1000L);timerName="Quick quiz • "+q+" questions";}catch(Exception e){toast("Enter whole numbers");}}).setNegativeButton("Cancel",null).show();}
+  }).show();
+ }
+ void unitToolsDialog(){
+  EditText value=field("Value","36");value.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED);
+  EditText from=field("From unit: mm cm m km | mg g kg t | ms s min h | ml l m3 | km/h m/s | c k","km/h");
+  EditText to=field("To unit","m/s");EditText figs=field("Significant figures","3");figs.setInputType(InputType.TYPE_CLASS_NUMBER);
+  new AlertDialog.Builder(this).setTitle("Unit converter & number tools").setView(form(value,from,to,figs))
+   .setPositiveButton("Calculate",(d,w)->{try{double v=Double.parseDouble(value.getText().toString().trim());int f=Integer.parseInt(figs.getText().toString().trim());double out=StudioTools.convert(v,from.getText().toString(),to.getText().toString());
+    String result=value.getText().toString().trim()+" "+from.getText().toString().trim()+" = "+StudioTools.significantFigures(out,6)+" "+to.getText().toString().trim()+"\n\n"+v+" to "+f+" s.f. = "+StudioTools.significantFigures(v,f)+"\nStandard form: "+StudioTools.standardForm(v);
+    new AlertDialog.Builder(this).setTitle("Result").setMessage(result).setPositiveButton("Insert on board",(dd,ww)->{board.insertText(result,40);setTool("select");showHome(false);}).setNegativeButton("Close",null).show();
+   }catch(Exception e){toast("Check value and units — use units from the same family");}})
+   .setNegativeButton("Cancel",null).show();
+ }
+ void setFocusMode(boolean on){
+  focusMode=on;showHome(false);
+  topScroll.setVisibility(on?View.GONE:View.VISIBLE);titleRow.setVisibility(on?View.GONE:View.VISIBLE);statusView.setVisibility(on?View.GONE:View.VISIBLE);
+  toolScroll.setVisibility(on?View.GONE:(moreTools?View.VISIBLE:View.GONE));focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
+  if(on)toast("Exam Focus Mode — Pen, Eraser, Colour, Undo, Redo and More stay visible");
  }
  void insertSymbol(String s){board.insertText(s,52);setTool("select");}
  void diagramMenu(String title,String[][] items){

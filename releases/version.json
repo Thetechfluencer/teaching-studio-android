@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "2.0",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.0.apk.b64",
-  "sha256": "37ff7101a27b7f48055cda70ea2d559680628cf82d9eecc0ced63254a52e17fc",
-  "notes": "v2.0: ink smoothing + pressure curves, pixel eraser, palm rejection, Deco 640 wizard, lasso/group/align, image flip/crop/caption, shape recognition, multi-graph analysis, 118-element periodic table, verified equation balancer, chemistry calculations, searchable formulas/questions with import, PDF studio, recording presets, voice-note rename/speed/export, TS3 lessons (opens TS1/TS2)."
+  "versionCode": 5,
+  "versionName": "2.1",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.1.apk.b64",
+  "sha256": "6e02f46150452d3e41047357be10e966fcd9b37f2519d19ae3fac8260e238efd",
+  "notes": "v2.1: Lesson Pack generator (objectives/starter/teach/practice/exit check), homework and parent report for WhatsApp/copy/share, quick quiz timer, unit converter with significant figures and standard form, Exam Focus Mode with visible exit. All v2.0 features preserved."
 }
