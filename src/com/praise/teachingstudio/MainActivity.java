@@ -1,30 +1,51 @@
 package com.praise.teachingstudio;
-import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.view.*;import android.widget.*;
+import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.text.TextUtils;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;
 public class MainActivity extends Activity{
- BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,homePanel;FrameLayout root;
+ BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow;FrameLayout root,boardFrame;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=true;
  boolean dark=true,live=false;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14;
  int recordQuality=720;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   board=new BoardView(this);board.listener=new BoardView.Listener(){public void changed(){scheduleSave();updateLabels();}public void status(String s){statusView.setText(s);}};
-  root=new FrameLayout(this);root.addView(board,new FrameLayout.LayoutParams(-1,-1));
-  topBar=bar();toolBar=bar();
-  FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);root.addView(wrapScroll(topBar),tp);
-  FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);root.addView(wrapScroll(toolBar),bp);
-  titleView=new TextView(this);titleView.setTextSize(15);titleView.setPadding(18,64,18,4);root.addView(titleView,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT));
-  pageView=new TextView(this);pageView.setTextSize(14);pageView.setPadding(18,4,18,64);root.addView(pageView,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT));
-  statusView=new TextView(this);statusView.setTextSize(11);statusView.setPadding(18,4,18,64);statusView.setMaxLines(2);root.addView(statusView,new FrameLayout.LayoutParams(700,-2,Gravity.BOTTOM|Gravity.LEFT));
+  // Vertical layout: bars never overlay the board, status bar or nav bar.
+  LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
+  root=new FrameLayout(this);root.addView(column,new FrameLayout.LayoutParams(-1,-1));
+  topBar=bar();toolBar=bar();primaryBar=bar();
+  topScroll=wrapScroll(topBar);column.addView(topScroll,new LinearLayout.LayoutParams(-1,dp(52)));
+  titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(dp(12),0,dp(12),0);
+  titleView=new TextView(this);titleView.setTextSize(14);titleView.setSingleLine(true);titleView.setEllipsize(TextUtils.TruncateAt.END);
+  titleRow.addView(titleView,new LinearLayout.LayoutParams(0,-2,1));
+  pageView=new TextView(this);pageView.setTextSize(13);pageView.setSingleLine(true);
+  titleRow.addView(pageView,new LinearLayout.LayoutParams(-2,-2));
+  column.addView(titleRow,new LinearLayout.LayoutParams(-1,dp(30)));
+  statusView=new TextView(this);statusView.setTextSize(11);statusView.setSingleLine(true);statusView.setEllipsize(TextUtils.TruncateAt.END);statusView.setPadding(dp(12),0,dp(12),0);
+  column.addView(statusView,new LinearLayout.LayoutParams(-1,dp(18)));
+  boardFrame=new FrameLayout(this);boardFrame.addView(board,new FrameLayout.LayoutParams(-1,-1));
+  column.addView(boardFrame,new LinearLayout.LayoutParams(-1,0,1));
+  toolScroll=wrapScroll(toolBar);column.addView(toolScroll,new LinearLayout.LayoutParams(-1,dp(52)));
+  column.addView(primaryBar,new LinearLayout.LayoutParams(-1,dp(60)));
+  // Safe insets: keep all chrome clear of status bar, nav bar/gesture bar and cutout.
+  root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
+   if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
+   v.setPadding(l,t,r,bt);return insets;});
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
   updateLabels();showHome(true);
  }
  SharedPreferences prefs(){return getSharedPreferences("studio",MODE_PRIVATE);}
- LinearLayout bar(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setPadding(6,6,6,6);return l;}
+ int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ LinearLayout bar(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);l.setPadding(dp(4),dp(4),dp(4),dp(4));return l;}
+ GradientDrawable chip(int fill){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(10));g.setStroke(dp(1),Color.argb(90,255,255,255));return g;}
+ void styleBtn(Button b,boolean selected){int fill=selected?Color.rgb(0,150,136):(dark?Color.rgb(30,52,84):Color.rgb(214,226,240));b.setBackground(chip(fill));b.setTextColor(selected||dark?Color.WHITE:Color.rgb(13,27,48));}
+ void refreshToolButtons(){for(java.util.Map.Entry<String,Button> e:toolBtns.entrySet())styleBtn(e.getValue(),e.getKey().equals(currentTool));if(colourBtn!=null){int c=board.color;colourBtn.setBackground(chip(c));double lum=(0.299*Color.red(c)+0.587*Color.green(c)+0.114*Color.blue(c));colourBtn.setTextColor(lum>150?Color.BLACK:Color.WHITE);}}
  HorizontalScrollView wrapScroll(View v){HorizontalScrollView s=new HorizontalScrollView(this);s.setHorizontalScrollBarEnabled(false);s.addView(v);return s;}
- Button btn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setTextSize(13);b.setMinHeight(52);b.setPadding(14,4,14,4);b.setOnClickListener(click);parent.addView(b);return b;}
+ Button btn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setMinHeight(dp(44));b.setMinWidth(0);b.setPadding(dp(12),0,dp(12),0);b.setOnClickListener(click);styleBtn(b,false);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.setMargins(dp(3),0,dp(3),0);parent.addView(b,lp);return b;}
+ Button primaryBtn(String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(52));b.setMinWidth(0);b.setPadding(dp(2),0,dp(2),0);b.setOnClickListener(click);styleBtn(b,false);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(2),0,dp(2),0);primaryBar.addView(b,lp);return b;}
  void buildBars(){
   btn(topBar,"Home",v->showHome(homePanel.getVisibility()!=View.VISIBLE));
   btn(topBar,"New",v->newLesson());
@@ -38,13 +59,18 @@ public class MainActivity extends Activity{
   btn(topBar,"Tools",v->toolsDialog());
   btn(topBar,"Diagnostics",v->diagnosticsDialog());
   btn(topBar,"Settings",v->settingsDialog());
-  String[][] tools={{"Pen","pen"},{"Fine","fine"},{"Marker","marker"},{"Highlight","highlighter"},{"Pencil","pencil"},{"Brush","brush"},{"Eraser","eraser"},{"Select","select"},{"Pan","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
-  for(String[] t:tools)btn(toolBar,t[0],v->setTool(t[1]));
-  btn(toolBar,"Colour",v->colourDialog());
+  // Primary bar: always fully visible, never scrolls. Pen/Eraser/Colour/Undo/Redo/More.
+  toolBtns.put("pen",primaryBtn("Pen",v->setTool("pen")));
+  toolBtns.put("eraser",primaryBtn("Eraser",v->setTool("eraser")));
+  colourBtn=primaryBtn("Colour",v->colourDialog());
+  primaryBtn("Undo",v->board.undo());
+  primaryBtn("Redo",v->board.redo());
+  moreBtn=primaryBtn("More",v->{moreTools=!moreTools;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);});
+  // Secondary bar: scrolls sideways for the rest.
+  String[][] tools={{"Fine","fine"},{"Marker","marker"},{"Highlight","highlighter"},{"Pencil","pencil"},{"Brush","brush"},{"Select","select"},{"Pan","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
+  for(String[] t:tools)toolBtns.put(t[1],btn(toolBar,t[0],v->setTool(t[1])));
   btn(toolBar,"Size",v->sizeDialog());
   btn(toolBar,"Text",v->textDialog(""));
-  btn(toolBar,"Undo",v->board.undo());
-  btn(toolBar,"Redo",v->board.redo());
   btn(toolBar,"Page -",v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});
   btn(toolBar,"Page +",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
   btn(toolBar,"Add page",v->{board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;board.invalidate();updateLabels();scheduleSave();});
@@ -56,20 +82,25 @@ public class MainActivity extends Activity{
   btn(toolBar,"Clear",v->confirm("Clear this page?","All objects on this page will be removed. Undo can restore them.",()->{board.pushUndo();board.page().objs.clear();board.selected=null;board.invalidate();scheduleSave();}));
  }
  void buildHome(){
-  homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(28,28,28,28);
+  homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
   TextView h=new TextView(this);h.setText("Professional Teaching Studio\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
   TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
   String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Settings","settings"},{"Close home — start writing","close"}};
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
-  for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(17);b.setMinHeight(64);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(24,8,24,8);list.addView(b);
+  for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
    b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;}});}
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.topMargin=120;lp.bottomMargin=120;root.addView(homePanel,lp);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(homePanel,lp);
  }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
  void applyTheme(){
   int bg=dark?Color.rgb(13,27,48):Color.rgb(238,242,247);int fg=dark?Color.WHITE:Color.rgb(13,27,48);
-  topBar.setBackgroundColor(bg);toolBar.setBackgroundColor(bg);homePanel.setBackgroundColor(dark?Color.argb(242,13,27,48):Color.argb(242,245,248,252));
+  root.setBackgroundColor(bg);topBar.setBackgroundColor(bg);toolBar.setBackgroundColor(bg);primaryBar.setBackgroundColor(bg);titleRow.setBackgroundColor(bg);statusView.setBackgroundColor(bg);
+  homePanel.setBackgroundColor(dark?Color.argb(245,13,27,48):Color.argb(245,245,248,252));
   titleView.setTextColor(fg);pageView.setTextColor(fg);statusView.setTextColor(fg);
+  getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
+  refreshToolButtons();
+  for(LinearLayout bar:new LinearLayout[]{topBar,toolBar})for(int i=0;i<bar.getChildCount();i++){View v=bar.getChildAt(i);if(v instanceof Button&&!toolBtns.containsValue(v))styleBtn((Button)v,false);}
+  for(int i=0;i<primaryBar.getChildCount();i++){View v=primaryBar.getChildAt(i);if(v instanceof Button&&v!=colourBtn&&!toolBtns.containsValue(v))styleBtn((Button)v,false);}
   for(int i=0;i<homePanel.getChildCount();i++){View v=homePanel.getChildAt(i);if(v instanceof TextView)((TextView)v).setTextColor(fg);}
  }
  void setTool(String t){
@@ -80,7 +111,7 @@ public class MainActivity extends Activity{
   else if(t.equals("pencil")){board.strokeWidth=3;board.alpha=0.75f;}
   else if(t.equals("brush")){board.strokeWidth=14;board.alpha=0.85f;}
   else if(t.equals("pen")){board.strokeWidth=5;board.alpha=1;}
-  toast("Tool: "+t);showHome(false);
+  currentTool=t;refreshToolButtons();toast("Tool: "+t);showHome(false);
  }
  void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject);pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
@@ -119,7 +150,7 @@ public class MainActivity extends Activity{
  void colourDialog(){
   int[] cols={Color.BLACK,Color.WHITE,Color.RED,Color.BLUE,Color.rgb(0,150,0),Color.rgb(255,180,0),Color.rgb(255,110,0),Color.rgb(130,0,200),Color.rgb(255,80,160),Color.rgb(120,72,20),Color.GRAY,Color.rgb(0,170,200)};
   String[] names={"Black","White","Red","Blue","Green","Yellow","Orange","Purple","Pink","Brown","Grey","Cyan","Custom HEX…"};
-  new AlertDialog.Builder(this).setTitle("Colour").setItems(names,(d,w)->{if(w<cols.length){board.color=cols[w];toast(names[w]);}else{EditText e=new EditText(this);e.setHint("#0B6BFF");new AlertDialog.Builder(this).setTitle("HEX colour").setView(e).setPositiveButton("Use",(dd,ww)->{try{board.color=Color.parseColor(e.getText().toString().trim());}catch(Exception ex){toast("Invalid HEX");}}).setNegativeButton("Cancel",null).show();}}).show();
+  new AlertDialog.Builder(this).setTitle("Colour").setItems(names,(d,w)->{if(w<cols.length){board.color=cols[w];refreshToolButtons();toast(names[w]);}else{EditText e=new EditText(this);e.setHint("#0B6BFF");new AlertDialog.Builder(this).setTitle("HEX colour").setView(e).setPositiveButton("Use",(dd,ww)->{try{board.color=Color.parseColor(e.getText().toString().trim());refreshToolButtons();}catch(Exception ex){toast("Invalid HEX");}}).setNegativeButton("Cancel",null).show();}}).show();
  }
  void sizeDialog(){
   SeekBar s=new SeekBar(this);s.setMax(60);s.setProgress((int)board.strokeWidth);
@@ -339,7 +370,7 @@ public class MainActivity extends Activity{
   int battery=batteryPercent();
   new AlertDialog.Builder(this).setTitle("Live Teaching Mode")
    .setMessage("Battery: "+battery+"%\n\n1. Tap Enter Live Mode (clean board, screen stays awake).\n2. Tap Open Google Meet, join your meeting.\n3. In Meet tap Share screen → Start sharing.\n4. Switch back to Teaching Studio and write with Deco 640. Students see this screen.\n5. Switch to Meet anytime to manage the meeting.\n\nThis app works alongside Meet; it does not control Meet.")
-   .setPositiveButton(live?"Exit Live Mode":"Enter Live Mode",(d,w)->{live=!live;topBar.setVisibility(live?View.GONE:View.VISIBLE);titleView.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);showHome(false);toast(live?"Live mode: clean board":"Live mode off");})
+   .setPositiveButton(live?"Exit Live Mode":"Enter Live Mode",(d,w)->{live=!live;topScroll.setVisibility(live?View.GONE:View.VISIBLE);toolScroll.setVisibility(live||!moreTools?View.GONE:View.VISIBLE);titleRow.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);showHome(false);toast(live?"Live mode: clean board":"Live mode off");})
    .setNeutralButton("Open Google Meet",(d,w)->{Intent i=getPackageManager().getLaunchIntentForPackage("com.google.android.apps.meetings");if(i==null)i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://meet.google.com/"));startActivity(i);})
    .setNegativeButton("Close",null).show();
  }
@@ -377,10 +408,11 @@ public class MainActivity extends Activity{
    else if(w==1){board.pressureOn=!board.pressureOn;toast("Pressure "+(board.pressureOn?"on":"off"));}
    else if(w==2){SeekBar s=new SeekBar(this);s.setMax(120);s.setProgress((int)board.grid);new AlertDialog.Builder(this).setTitle("Grid spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.grid=Math.max(16,s.getProgress());board.invalidate();}).show();}
    else if(w==3)toast("Screen stays awake while app is open");
-   else new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v1.0 — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons depend on Android driver exposure; check Diagnostics.\n• PDF pages are rendered for annotation; PDF text search is not available in this build.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone via Android MediaProjection; other apps' protected audio is not captured.\n• Google Meet screen sharing uses Meet's own Share screen.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
+   else new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v1.1 — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons depend on Android driver exposure; check Diagnostics.\n• PDF pages are rendered for annotation; PDF text search is not available in this build.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone via Android MediaProjection; other apps' protected audio is not captured.\n• Google Meet screen sharing uses Meet's own Share screen.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
   }).show();
  }
+ public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(!live){moreTools=c.orientation!=Configuration.ORIENTATION_LANDSCAPE;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);}board.invalidate();}
  protected void onPause(){super.onPause();saveLesson();}
  protected void onDestroy(){saveLesson();super.onDestroy();}
- public void onBackPressed(){if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live){live=false;topBar.setVisibility(View.VISIBLE);titleView.setVisibility(View.VISIBLE);statusView.setVisibility(View.VISIBLE);}else super.onBackPressed();}
+ public void onBackPressed(){if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live){live=false;topScroll.setVisibility(View.VISIBLE);toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);titleRow.setVisibility(View.VISIBLE);statusView.setVisibility(View.VISIBLE);}else super.onBackPressed();}
 }
