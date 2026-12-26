@@ -1,45 +1,37 @@
-# Professional Teaching Studio for Android v1.2
-Native Android app (Java + Android Canvas, no WebView, no account, offline-first) for Samsung Galaxy A07 + XP-Pen Deco 640.
+# Professional Teaching Studio for Android v2.0
+Native Android app (Java + Android Canvas, no WebView, no account, no subscription, offline-first) for Samsung Galaxy A07 + XP-Pen Deco 640. APK ≈144 KB, min Android 8 (SDK 26), target Android 15 (SDK 35).
 
-## Install
-Download `Teaching-Studio-Android-v1.2.apk`, tap it, allow install from your browser/files app if Android asks, then open **Teaching Studio**.
+## Install / update
+Download `Teaching-Studio-Android-v2.0.apk`, tap it, allow install from your browser/files app if Android asks, then open **Teaching Studio**. v2.0 installs over v1.2 (same package `com.praise.teachingstudio`, same signing key) and keeps all lessons. The app also checks GitHub `releases/version.json` on open and can download + SHA-256-verify + install updates itself.
 
-In this GitHub repository the APK is stored as base64 text at
-`releases/Teaching-Studio-Android-v1.2.apk.b64` (the upload route used is
-text-only). Decode it with:
-`base64 -d releases/Teaching-Studio-Android-v1.2.apk.b64 > Teaching-Studio-Android-v1.2.apk`
+In this GitHub repository the APK is stored as base64 text at `releases/Teaching-Studio-Android-v2.0.apk.b64` (the upload route used is text-only). Decode with:
+`base64 -d releases/Teaching-Studio-Android-v2.0.apk.b64 > Teaching-Studio-Android-v2.0.apk`
 and check it against `releases/SHA256SUMS`.
 
 ## Connect Deco 640
-1. Plug USB-C cable into Deco 640.
-2. Connect to Galaxy A07 with the included USB-to-USB-C OTG adapter (or USB-C to USB-C OTG cable).
-3. Open Teaching Studio → Diagnostics. You should see the USB/input device.
-4. Draw a test stroke, reopen Diagnostics to see tool type, pressure, tilt and buttons Android actually exposes.
-5. If ink is offset, Diagnostics → Calibration.
+1. Plug USB-C cable into Deco 640, connect to Galaxy A07 with the USB-to-USB-C OTG adapter.
+2. Open Teaching Studio → **Deco 640 setup** (top bar) and follow the wizard.
+3. Write a test stroke, open **Diagnostics** to see the real tool type, pressure, tilt, buttons and hover Android exposes. Nothing is faked.
+4. If ink is offset, Diagnostics → Calibration (saved per orientation). Configure stylus button actions, pressure curve, palm rejection and stylus-only writing in Settings.
 
 ## Teach
-- Bottom bar always shows Pen, Eraser, Colour, Undo, Redo and More. More shows/hides the scrolling row: Fine/Marker/Highlight/Pencil/Brush, Select, Pan, Laser, shapes, Size, Text, pages, zoom. Selected tool is highlighted teal; Colour button shows the current colour.
-- Two fingers: pan and pinch-zoom. Pages, Backgrounds, Undo/Redo, Fit.
-- Tools: Maths, Physics, Chemistry, periodic table, graphing + scientific calculator, symbols, templates.
-- PDF: import pages and write over them. Slides: PDF/images exact; PPTX imports editable slide text only.
-- Lessons autosave offline. Export PNG/JPEG/PDF or share.
-- Record: screen + microphone MP4 to Movies/TeachingStudio (Android permission + indicator).
-- LIVE Meet: enter Live Mode, open Meet, Share screen in Meet, switch back and write.
+- Bottom bar always shows **Pen, Eraser, Colour, Undo, Redo, More** (insets-safe, never overlays system bars; optional left-handed order and compact mode in Settings). More shows Lasso, Fine/Marker/Highlight/Pencil/Brush, Select, Pan, Laser, shapes, Size, Eraser settings, Selection menu, Text, pages, Background, zoom, Fit, Clear.
+- Ink: quadratic smoothing (off/light/strong), pressure curves (off/natural/soft/firm/custom), stroke + pixel eraser modes with adjustable size, palm rejection with stylus priority, optional shape recognition you accept or reject.
+- Selection: tap-select with resize/rotate handles, lasso multi-select, group/ungroup, align, distribute, duplicate, lock, layer order. Images: flip, border, caption, crop. Text/graphs editable after insertion.
+- Tools: Maths/Physics/Chemistry diagram toolboxes (60+ diagrams), **complete 118-element periodic table** (searchable, full data), multi-graph plotter with roots/intersections/turning points/table/tangent, scientific calculator with history + DEG/RAD, searchable formula library (90+), question bank with subject/exam/topic/difficulty filters, favourites and your own imported questions (JSON/CSV/text), chemical equation balancer (verified atom counts) and chemistry calculation assistant.
+- PDF studio: import + annotate, thumbnails, text search (where the PDF has a text layer), bookmarks, rotate, reorder, delete, export all/selected pages, share original PDF. Slides: PDF/images exact; PPTX imports editable slide text only.
+- Record: Low/Standard/High presets, pause/resume, elapsed timer, storage estimate; MP4 (screen + microphone) to Movies/TeachingStudio. Voice notes: rename, speed, seek, attach to lesson+page, export M4A.
+- LIVE Meet: Live Mode keeps a clean board with LIVE indicator, page buttons and timer; open Meet, Share screen, switch back and write.
+- Split screen reference with adjustable width and reference zoom; named timers with presets; onboarding + full offline Help.
+- Lessons: TS3 format, opens TS1/TS2 lessons from v1.0–v1.2; autosave is atomic, verified before replacing, with backup-copy recovery. See `docs/TS3-FORMAT.md`.
 
-## Build
-Requires local JDK17 + Android SDK build-tools 35 in `~/workspace/android-tools` (as in this workspace):
-`TEACHING_STUDIO_KS_PASS=<keystore-password> ./build.sh` → `~/workspace/your_files/Teaching-Studio-Android-v1.2.apk`
-Keep `teaching-studio.keystore` private and never commit it; future updates must use same key to install over earlier versions.
+## Build & test
+Requires local JDK17 + Android SDK build-tools 35 in `~/workspace/android-tools`:
+`TEACHING_STUDIO_KS_PASS=<keystore-password> ./build.sh` → `~/workspace/your_files/Teaching-Studio-Android-v2.0.apk`
+Unit tests (parser, balancer, TS1/2/3, graph analysis, recognition, import, update compare): `./tests/run-tests.sh`
+Keep `teaching-studio.keystore` private and never commit it; future updates must use the same key to install over earlier versions.
 
-## v1.1 fix (26 Dec 2026)
-Toolbar no longer hides under the status/navigation bars (safe insets applied); bars sit above/below the board instead of overlaying it; Pen and Eraser are always visible in the fixed bottom bar; high-contrast labelled buttons; landscape auto-hides the secondary row for board height (tap More to bring it back). Same signing key as v1.0, installs over it.
-
-## v1.2 (26 Dec 2026)
-- Timer/countdown + stopwatch overlay with sound/vibration at zero; lesson details (title, student, subject) shown in header and saved with the lesson.
-- Formula library (Maths/Physics/Chemistry/constants) and original question bank — question on board, worked solution on next page.
-- Split screen: teach on left, reference page on right, swap pages. Voice notes: record/play/delete offline.
-- More shapes & diagrams: diamond/hexagon/cube/cylinder/sphere/angle/ruler/protractor, beaker/flask/test tube/atom, bulb/switch/ammeter/voltmeter/capacitor/spring/pulley/thermometer/magnet. Backgrounds add coordinate axes with numbers, polar and log grids. Graphs now label axis numbers. Periodic table expanded (elements 1-36 + Ag/I/Ba/Au/Hg/Pb/U) with name + atomic number insert.
-- Export: send PDF or board image straight to WhatsApp; import lesson backup. Autosave is atomic with backup copy and shows "Autosaved" time.
-- XP-Pen shortcuts: stylus button 1 toggles pen/eraser, button 2 undo (where Android exposes buttons); keyboard Ctrl+Z/Y/S/T, P/E/S/L/F, +/- zoom. Dark/light theme, colour, size, grid, pressure, recording quality and last tool persist.
-- Auto-update: app checks GitHub `releases/version.json` on open (and Settings → Check for updates), downloads the new APK and opens the installer. Same signing key, lessons kept.
-- Performance/reliability: stroke point thinning, capped image cache, export renders background grids correctly, calculator adds sind/cosd/tand, asin/acos/atan, exp, sinh/cosh/tanh, cbrt, factorial and modulo.
+## History
+- v1.1: toolbar inset fix; Pen/Eraser always visible in fixed bottom bar.
+- v1.2: timer, split screen, formula library, question bank, voice notes, PDF→WhatsApp, XP-Pen shortcuts, auto-update.
+- v2.0: see `docs/RELEASE-NOTES-v2.0.md`. Honest limits in `docs/LIMITATIONS.md`; device checklist in `docs/TEST-REPORT.md`.

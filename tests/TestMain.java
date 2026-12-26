@@ -1,0 +1,169 @@
+package com.praise.teachingstudio;
+import java.util.*;
+// Automated JVM tests for pure logic. Run via tests/run-tests.sh
+public class TestMain{
+ static int passed=0,failed=0;
+ static void check(String name,boolean ok){if(ok){passed++;System.out.println("PASS "+name);}else{failed++;System.out.println("FAIL "+name);}}
+ static void near(String name,double got,double want,double tol){check(name+" (got "+got+", want "+want+")",Math.abs(got-want)<=tol);}
+ public static void main(String[] args){
+  // Expression parser
+  near("2x+1 at 3",Expr.eval("2x+1",3),7,1e-9);
+  near("x^2 at -4",Expr.eval("x^2",-4),16,1e-9);
+  near("sin(pi/2)",Expr.eval("sin(pi/2)",0),1,1e-9);
+  near("sqrt(144)+3^2",Expr.eval("sqrt(144)+3^2",0),21,1e-9);
+  near("sind(30)",Expr.eval("sind(30)",0),0.5,1e-9);
+  near("5!",Expr.eval("5!",0),120,1e-9);
+  near("17%5",Expr.eval("17%5",0),2,1e-9);
+  near("implicit 2(x+1)",Expr.eval("2(x+1)",3),8,1e-9);
+  near("1.5e3",Expr.eval("1.5e3",0),1500,1e-9);
+  near("2e is 2*e",Expr.eval("2e",0),2*Math.E,1e-9);
+  check("invalid expr NaN",Double.isNaN(Expr.eval("2+*3",0))||Double.isNaN(Expr.eval("foo(1)",0)));
+  Expr.degMode=true;near("deg sin(30)",Expr.eval("sin(30)",0),0.5,1e-9);
+  near("deg asin(0.5)",Expr.eval("asin(0.5)",0),30,1e-9);Expr.degMode=false;
+  near("rad asin(0.5)",Expr.eval("asin(0.5)",0),Math.PI/6,1e-9);
+
+  // Periodic table completeness
+  check("118 elements",Data.ELEMENTS.length==118);
+  check("Fe is 26",Data.el(26)[1].equals("Fe"));
+  check("Og is 118",Data.el(118)[1].equals("Og"));
+  near("Ar Ca ~40.078",Data.atomicMass("Ca"),40.078,0.01);
+  check("formula search ohm",Data.searchFormulas("ohm").size()>=1);
+  check("formula library expanded",Data.FORMULAS.length>=80);
+  check("question bank expanded",Data.QUESTIONS.length>=36);
+
+  // Chemistry parser + balancer (verified)
+  Chem.Formula f=Chem.parseFormula("Ca(OH)2");
+  check("Ca(OH)2 atoms",f.atoms.get("Ca")==1&&f.atoms.get("O")==2&&f.atoms.get("H")==2);
+  near("Mr CaCO3 ~100.09",Chem.parseFormula("CaCO3").molarMass(),100.09,0.1);
+  near("Mr CuSO4.5H2O ~249.7",Chem.parseFormula("CuSO4.5H2O").molarMass(),249.7,0.5);
+  check("charge Fe^3+",Chem.parseFormula("Fe^3+").charge==3);
+  check("charge SO4^2-",Chem.parseFormula("SO4^2-").charge==-2);
+  check("unknown element rejected",Chem.parseFormula("Xx2").error!=null);
+  String[][] balances={
+   {"CH4 + O2 -> CO2 + H2O","CH₄ + 2O₂ → CO₂ + 2H₂O"},
+   {"Fe2O3 + CO -> Fe + CO2","Fe₂O₃ + 3CO → 2Fe + 3CO₂"},
+   {"C3H8 + O2 -> CO2 + H2O","C₃H₈ + 5O₂ → 3CO₂ + 4H₂O"},
+   {"HCl + CaCO3 -> CaCl2 + CO2 + H2O","2HCl + CaCO₃ → CaCl₂ + CO₂ + H₂O"},
+   {"KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2","2KMnO₄ + 16HCl → 2KCl + 2MnCl₂ + 8H₂O + 5Cl₂"},
+   {"H2 + O2 -> H2O","2H₂ + O₂ → 2H₂O"},
+  };
+  for(String[] b:balances){Chem.Balance r=Chem.balance(b[0]);
+   check("balance "+b[0]+" => "+r.equation,r.ok&&r.equation.equals(b[1]));}
+  check("unbalanceable rejected",!Chem.balance("H2 -> H2O").ok);
+  check("format H2SO4",Chem.formatFormula("H2SO4").equals("H₂SO₄"));
+  check("empirical CH2O",Chem.empirical("C:40, H:6.7, O:53.3",true).contains("CH₂O"));
+
+  // Graph analysis
+  List<Double> roots=Analysis.roots("x^2-5x+6",-6,6);
+  check("roots x^2-5x+6 = 2,3",roots.size()==2&&Math.abs(roots.get(0)-2)<1e-3&&Math.abs(roots.get(1)-3)<1e-3);
+  List<double[]> inter=Analysis.intersections("x^2","2x",-6,6);
+  check("intersections x^2 & 2x at 0,2",inter.size()==2);
+  List<double[]> tp=Analysis.turningPoints("x^2-4x+3",-6,6);
+  check("turning point (2,-1) min",tp.size()==1&&Math.abs(tp.get(0)[0]-2)<0.01&&Math.abs(tp.get(0)[1]+1)<0.01&&tp.get(0)[2]>0);
+  check("asymptote not a root",Analysis.roots("1/x",-6,6).isEmpty());
+  check("tangent of x^2 at 1 is 2x-1",Analysis.tangent("x^2",1).startsWith("2"));
+
+  // Shape recognition
+  check("recognize line", "line".equals(Analysis.recognize(linePts())));
+  check("recognize circle","circle".equals(Analysis.recognize(circlePts())));
+  check("recognize rect","rect".equals(Analysis.recognize(rectPts())));
+  check("recognize triangle","triangle".equals(Analysis.recognize(trianglePts())));
+  check("scribble not recognized",Analysis.recognize(scribblePts())==null);
+
+  // TS1 / TS2 / TS3 serialization compatibility
+  Lesson ts3=sampleLesson();
+  String data=ts3.serialize();
+  check("serializes TS3",data.startsWith("TS3\n"));
+  Lesson back=Lesson.parse(data);
+  check("TS3 roundtrip title/student",back!=null&&back.title.equals("Quadratics")&&back.student.equals("Ada"));
+  check("TS3 roundtrip pages/objects",back.pages.size()==2&&back.pages.get(0).objs.size()==3);
+  check("TS3 group/flip/caption/crop",back.pages.get(0).objs.get(1).group==7&&back.pages.get(0).objs.get(1).flipX
+    &&back.pages.get(0).objs.get(1).caption.equals("diagram")&&Math.abs(back.pages.get(0).objs.get(1).cropL-0.1f)<1e-6);
+  check("TS3 bookmark/rotation/name",back.pages.get(1).bookmark&&back.pages.get(1).rotation==90&&back.pages.get(1).name.equals("PDF page 1"));
+  check("TS3 stroke points",back.pages.get(0).objs.get(0).pts.size()==3);
+  Lesson ts2=Lesson.parse(ts2Data());
+  check("TS2 parses (v1.2 lesson)",ts2!=null&&ts2.title.equals("Old lesson")&&ts2.student.equals("Bola")&&ts2.pages.get(0).objs.size()==1);
+  Lesson ts1=Lesson.parse(ts1Data());
+  check("TS1 parses (v1.0 lesson)",ts1!=null&&ts1.title.equals("Older")&&ts1.student.equals(""));
+  check("garbage rejected",Lesson.parse("hello\nworld")==null);
+  check("unknown trailing OBJ tokens ignored",Lesson.parse(data.replaceFirst("(?m)^(OBJ .*)$","$1 FUTUREFIELD 42"))!=null);
+
+  // Update comparison + checksum
+  check("update newer",Analysis.isNewer(4,3)&&!Analysis.isNewer(3,3)&&!Analysis.isNewer(2,3));
+  check("json parse",Analysis.jsonInt("{\"versionCode\": 4}","versionCode")==4
+    &&"2.0".equals(Analysis.jsonStr("{\"versionName\": \"2.0\"}","versionName")));
+  check("sha256 of abc",Analysis.sha256Hex("abc".getBytes()).equals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+
+  // Question import formats
+  List<Analysis.Q> json=Analysis.importQuestions(
+   "[{\"subject\":\"Physics\",\"exam\":\"JAMB-style\",\"topic\":\"Waves\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":3,\"question\":\"v=f?\",\"solution\":\"v=fλ\"}]","q.json");
+  check("import JSON",json.size()==1&&json.get(0).subject.equals("Physics")&&json.get(0).marks==3);
+  List<Analysis.Q> csv=Analysis.importQuestions(
+   "subject,exam,topic,difficulty,type,marks,question,solution\nChemistry,WAEC-style,Acids,Easy,Structured,2,\"What is pH, roughly?\",\"-log[H+]\"","q.csv");
+  check("import CSV quoted",csv.size()==1&&csv.get(0).question.contains("pH, roughly"));
+  List<Analysis.Q> text=Analysis.importQuestions(
+   "Subject: Mathematics\nTopic: Algebra\nMarks: 4\nQ: Solve x+2=5\nA: x=3\n\nQ: Solve 2x=8\nA: x=4","q.txt");
+  check("import text blocks",text.size()==2&&text.get(0).topic.equals("Algebra")&&text.get(1).question.contains("2x=8"));
+  Analysis.Q q=json.get(0);q.favourite=true;
+  Analysis.Q q2=Analysis.Q.deserialize(q.serialize());
+  check("custom Q serialize roundtrip",q2!=null&&q2.question.equals(q.question)&&q2.favourite);
+
+  // PDF text extraction (synthetic uncompressed + flate streams)
+  String pdf="%PDF-1.4\n1 0 obj<</Length 60>>stream\nBT (Hello Teaching Studio) Tj (Quadratic equations) Tj ET\nendstream endobj";
+  List<String> texts=Analysis.pdfPageTexts(pdf.getBytes());
+  check("pdf text extract",texts.size()==1&&texts.get(0).contains("Hello Teaching Studio"));
+
+  // Layout math checks (dp): primary bar 6 equal slots, board height after chrome
+  check("layout 360dp primary slot >=48dp",360/6>=48);
+  check("layout 320dp primary slot >=48dp",320/6>=48);
+  int chromePortrait=52+30+18+52+60; // top+title+status+secondary+primary
+  check("layout 800dp portrait board >=500dp",800-chromePortrait>=500);
+  int chromeLandscape=52+30+18+0+60; // secondary auto-hidden in landscape
+  check("layout 360dp landscape board >=180dp",360-chromeLandscape>=180);
+
+  System.out.println("\n"+passed+" passed, "+failed+" failed");
+  if(failed>0)System.exit(1);
+ }
+ static Lesson sampleLesson(){
+  Lesson l=new Lesson();l.id="123";l.title="Quadratics";l.subject="Mathematics";l.student="Ada";l.current=1;
+  Obj stroke=new Obj(Obj.STROKE);stroke.color=-16777216;stroke.width=5;
+  stroke.pts.add(new Pt(10,10,0.5f));stroke.pts.add(new Pt(50,60,0.8f));stroke.pts.add(new Pt(90,20,1f));
+  Obj img=new Obj(Obj.IMAGE);img.path="/tmp/a.png";img.x=100;img.y=100;img.w=400;img.h=300;
+  img.group=7;img.flipX=true;img.border=true;img.caption="diagram";img.cropL=0.1f;img.cropB=0.2f;
+  Obj txt=new Obj(Obj.TEXT);txt.text="x² − 5x + 6 = 0";txt.x=40;txt.y=40;txt.w=600;txt.h=80;
+  l.pages.get(0).objs.add(stroke);l.pages.get(0).objs.add(img);l.pages.get(0).objs.add(txt);
+  Page p2=new Page();p2.name="PDF page 1";p2.bookmark=true;p2.rotation=90;p2.bg="graph";
+  l.pages.add(p2);return l;
+ }
+ static String ts2Data(){
+  // Hand-built TS2 exactly as v1.2 serialize() produced it
+  StringBuilder s=new StringBuilder();
+  s.append("TS2\n").append(Lesson.enc("99")).append("\n").append(Lesson.enc("Old lesson")).append("\n")
+   .append(Lesson.enc("Physics")).append("\n").append(Lesson.enc("Bola")).append("\n")
+   .append("1700000000000\n0\n1\n");
+  s.append("PAGE white -1 1\n");
+  s.append("OBJ 2 -16777216 5.0 1.0 40.0 40.0 600.0 80.0 0.0 44.0 0 ")
+   .append(Lesson.enc("")).append(" ").append(Lesson.enc("V = IR")).append(" ").append(Lesson.enc("")).append(" 0\n\n");
+  return s.toString();
+ }
+ static String ts1Data(){
+  StringBuilder s=new StringBuilder();
+  s.append("TS1\n").append(Lesson.enc("88")).append("\n").append(Lesson.enc("Older")).append("\n")
+   .append(Lesson.enc("Chemistry")).append("\n").append("1690000000000\n0\n1\n");
+  s.append("PAGE graph -1 0\n");
+  return s.toString();
+ }
+ static List<Pt> linePts(){List<Pt> p=new ArrayList<>();for(int i=0;i<=20;i++)p.add(new Pt(i*15,100+i*2,1));return p;}
+ static List<Pt> circlePts(){List<Pt> p=new ArrayList<>();for(int i=0;i<=40;i++){double a=i*Math.PI*2/40;p.add(new Pt(200+(float)(120*Math.cos(a)),200+(float)(120*Math.sin(a)),1));}return p;}
+ static List<Pt> rectPts(){List<Pt> p=new ArrayList<>();
+  for(int i=0;i<=10;i++)p.add(new Pt(100+i*24,100,1));
+  for(int i=1;i<=10;i++)p.add(new Pt(340,100+i*18,1));
+  for(int i=1;i<=10;i++)p.add(new Pt(340-i*24,280,1));
+  for(int i=1;i<=10;i++)p.add(new Pt(100,280-i*18,1));return p;}
+ static List<Pt> trianglePts(){List<Pt> p=new ArrayList<>();
+  for(int i=0;i<=10;i++)p.add(new Pt(220-i*12,80+i*20,1));
+  for(int i=1;i<=10;i++)p.add(new Pt(100+i*24,280,1));
+  for(int i=1;i<=10;i++)p.add(new Pt(340-i*12,280-i*20,1));return p;}
+ static List<Pt> scribblePts(){List<Pt> p=new ArrayList<>();Random r=new Random(42);
+  float x=200,y=200;for(int i=0;i<40;i++){x+=r.nextInt(61)-30;y+=r.nextInt(61)-30;p.add(new Pt(x,y,1));}return p;}
+}

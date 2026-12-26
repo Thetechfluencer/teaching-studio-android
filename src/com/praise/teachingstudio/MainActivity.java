@@ -7,11 +7,14 @@ public class MainActivity extends Activity{
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
- static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16;
+ static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
+ static final int VERSION_CODE=4;static final String VERSION_NAME="2.0";
+ TextView liveChip;LinearLayout liveNav;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
+ ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  board=new BoardView(this);board.listener=new BoardView.Listener(){public void changed(){scheduleSave();updateLabels();}public void status(String s){statusView.setText(s);}};
+  board=new BoardView(this);board.listener=new BoardView.Listener(){public void changed(){scheduleSave();updateLabels();}public void status(String s){statusView.setText(s);}public void shapeSuggested(Obj stroke,String shape){shapeSuggestDialog(stroke,shape);}};
   // Vertical layout: bars never overlay the board, status bar or nav bar.
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
   root=new FrameLayout(this);root.addView(column,new FrameLayout.LayoutParams(-1,-1));
@@ -34,24 +37,37 @@ public class MainActivity extends Activity{
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    v.setPadding(l,t,r,bt);return insets;});
   dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",720);
+  board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
+  board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
+  board.splitFrac=prefs().getFloat("splitFrac",0.60f);board.splitZoom=prefs().getFloat("splitZoom",1f);board.btn1Action=prefs().getString("btn1","toggle-eraser");board.btn2Action=prefs().getString("btn2","undo");
+  Expr.degMode=prefs().getBoolean("degMode",false);highContrast=prefs().getBoolean("highContrast",false);compactBar=prefs().getBoolean("compactBar",false);leftHanded=prefs().getBoolean("leftHanded",false);board.highContrast=highContrast;
+  loadCalibration();loadCustomQuestions();
   timerView=new TextView(this);timerView.setTextSize(30);timerView.setTypeface(Typeface.DEFAULT_BOLD);timerView.setTextColor(Color.WHITE);timerView.setBackground(chip(Color.argb(220,13,27,48)));timerView.setPadding(dp(16),dp(6),dp(16),dp(6));timerView.setVisibility(View.GONE);
   FrameLayout.LayoutParams tlp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);tlp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(timerView,tlp);
-  timerView.setOnClickListener(v->timerDialog());
+  timerView.setOnClickListener(v->timerDialog());timerView.setContentDescription("Lesson timer. Tap for timer options.");
+  liveChip=new TextView(this);liveChip.setText("● LIVE — sharing ready");liveChip.setTextSize(14);liveChip.setTypeface(Typeface.DEFAULT_BOLD);liveChip.setTextColor(Color.WHITE);liveChip.setBackground(chip(Color.rgb(198,40,40)));liveChip.setPadding(dp(12),dp(6),dp(12),dp(6));liveChip.setVisibility(View.GONE);liveChip.setContentDescription("Live teaching mode is on");
+  FrameLayout.LayoutParams llp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);llp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveChip,llp);
+  liveNav=new LinearLayout(this);liveNav.setOrientation(LinearLayout.HORIZONTAL);liveNav.setVisibility(View.GONE);
+  Button lp=new Button(this);lp.setText("◀ Page");lp.setContentDescription("Previous page");lp.setOnClickListener(v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});liveNav.addView(lp);
+  Button ln=new Button(this);ln.setText("Page ▶");ln.setContentDescription("Next page");ln.setOnClickListener(v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});liveNav.addView(ln);
+  Button lt=new Button(this);lt.setText("Timer");lt.setContentDescription("Timer");lt.setOnClickListener(v->timerDialog());liveNav.addView(lt);
+  FrameLayout.LayoutParams nlp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);nlp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveNav,nlp);
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
-  updateLabels();showHome(true);setTool(prefs().getString("tool","pen"));showHome(true);checkUpdates(false);
+  updateLabels();showHome(true);setTool(prefs().getString("tool","pen"));showHome(true);applyBarPrefs();checkUpdates(false);
+  if(!prefs().getBoolean("onboarded",false))onboardingDialog();
  }
  SharedPreferences prefs(){return getSharedPreferences("studio",MODE_PRIVATE);}
  int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
  LinearLayout bar(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);l.setPadding(dp(4),dp(4),dp(4),dp(4));return l;}
  GradientDrawable chip(int fill){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(10));g.setStroke(dp(1),Color.argb(90,255,255,255));return g;}
- void styleBtn(Button b,boolean selected){int fill=selected?Color.rgb(0,150,136):(dark?Color.rgb(30,52,84):Color.rgb(214,226,240));b.setBackground(chip(fill));b.setTextColor(selected||dark?Color.WHITE:Color.rgb(13,27,48));}
+ void styleBtn(Button b,boolean selected){int fill=selected?Color.rgb(0,150,136):(highContrast?Color.rgb(40,40,40):(dark?Color.rgb(30,52,84):Color.rgb(214,226,240)));b.setBackground(chip(fill));b.setTextColor(selected||dark||highContrast?Color.WHITE:Color.rgb(13,27,48));}
  void refreshToolButtons(){for(java.util.Map.Entry<String,Button> e:toolBtns.entrySet())styleBtn(e.getValue(),e.getKey().equals(currentTool));if(colourBtn!=null){int c=board.color;colourBtn.setBackground(chip(c));double lum=(0.299*Color.red(c)+0.587*Color.green(c)+0.114*Color.blue(c));colourBtn.setTextColor(lum>150?Color.BLACK:Color.WHITE);}}
  HorizontalScrollView wrapScroll(View v){HorizontalScrollView s=new HorizontalScrollView(this);s.setHorizontalScrollBarEnabled(false);s.addView(v);return s;}
- Button btn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setMinHeight(dp(44));b.setMinWidth(0);b.setPadding(dp(12),0,dp(12),0);b.setOnClickListener(click);styleBtn(b,false);
+ Button btn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription(label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setMinHeight(dp(44));b.setMinWidth(0);b.setPadding(dp(12),0,dp(12),0);b.setOnClickListener(click);styleBtn(b,false);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.setMargins(dp(3),0,dp(3),0);parent.addView(b,lp);return b;}
- Button primaryBtn(String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(52));b.setMinWidth(0);b.setPadding(dp(2),0,dp(2),0);b.setOnClickListener(click);styleBtn(b,false);
+ Button primaryBtn(String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription(label+" (always visible)");b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(52));b.setMinWidth(0);b.setPadding(dp(2),0,dp(2),0);b.setOnClickListener(click);styleBtn(b,false);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(2),0,dp(2),0);primaryBar.addView(b,lp);return b;}
  void buildBars(){
   btn(topBar,"Home",v->showHome(homePanel.getVisibility()!=View.VISIBLE));
@@ -72,6 +88,9 @@ public class MainActivity extends Activity{
   btn(topBar,"Lesson details",v->lessonDetailsDialog());
   btn(topBar,"Diagnostics",v->diagnosticsDialog());
   btn(topBar,"Settings",v->settingsDialog());
+  btn(topBar,"Deco 640 setup",v->decoWizard());
+  btn(topBar,"PDF studio",v->pdfStudioDialog());
+  btn(topBar,"Help",v->helpDialog());
   // Primary bar: always fully visible, never scrolls. Pen/Eraser/Colour/Undo/Redo/More.
   toolBtns.put("pen",primaryBtn("Pen",v->setTool("pen")));
   toolBtns.put("eraser",primaryBtn("Eraser",v->setTool("eraser")));
@@ -80,11 +99,13 @@ public class MainActivity extends Activity{
   primaryBtn("Redo",v->board.redo());
   moreBtn=primaryBtn("More",v->{moreTools=!moreTools;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);});
   // Secondary bar: scrolls sideways for the rest.
-  String[][] tools={{"Fine","fine"},{"Marker","marker"},{"Highlight","highlighter"},{"Pencil","pencil"},{"Brush","brush"},{"Select","select"},{"Pan","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
+  String[][] tools={{"Lasso","lasso"},{"Fine","fine"},{"Marker","marker"},{"Highlight","highlighter"},{"Pencil","pencil"},{"Brush","brush"},{"Select","select"},{"Pan","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
   for(String[] t:tools)toolBtns.put(t[1],btn(toolBar,t[0],v->setTool(t[1])));
   String[][] shapes2={{"Diamond","diamond"},{"Hexagon","hexagon"},{"Cube","cube"},{"Cylinder","cylinder"},{"Sphere","sphere"},{"Angle","angle"},{"Ruler","ruler"},{"Protractor","protractor"},{"Beaker","beaker"},{"Flask","flask"},{"Atom","atom"},{"Magnet","magnet"},{"Bulb","bulb"},{"Spring","spring"}};
   for(String[] t:shapes2)toolBtns.put(t[1],btn(toolBar,t[0],v->setTool(t[1])));
   btn(toolBar,"Size",v->sizeDialog());
+  btn(toolBar,"Eraser settings",v->eraserDialog());
+  btn(toolBar,"Selection",v->selectedDialog());
   btn(toolBar,"Text",v->textDialog(""));
   btn(toolBar,"Page -",v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});
   btn(toolBar,"Page +",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
@@ -100,15 +121,15 @@ public class MainActivity extends Activity{
   homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
   TextView h=new TextView(this);h.setText("Professional Teaching Studio\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
   TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
-  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
+  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
   for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
-   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;}});}
+   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "help":helpDialog();break;}});}
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(homePanel,lp);
  }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
  void applyTheme(){
-  int bg=dark?Color.rgb(13,27,48):Color.rgb(238,242,247);int fg=dark?Color.WHITE:Color.rgb(13,27,48);
+  int bg=highContrast?Color.BLACK:(dark?Color.rgb(13,27,48):Color.rgb(238,242,247));int fg=(dark||highContrast)?Color.WHITE:Color.rgb(13,27,48);
   root.setBackgroundColor(bg);topBar.setBackgroundColor(bg);toolBar.setBackgroundColor(bg);primaryBar.setBackgroundColor(bg);titleRow.setBackgroundColor(bg);statusView.setBackgroundColor(bg);
   homePanel.setBackgroundColor(dark?Color.argb(245,13,27,48):Color.argb(245,245,248,252));
   titleView.setTextColor(fg);pageView.setTextColor(fg);statusView.setTextColor(fg);
@@ -133,8 +154,11 @@ public class MainActivity extends Activity{
  void insertWelcome(){board.insertText("Welcome, Praise\nConnect Deco 640 by USB-C OTG and write here.",44);board.undoStack.clear();}
  void scheduleSave(){if(autosave!=null)handler.removeCallbacks(autosave);autosave=this::saveLesson;handler.postDelayed(autosave,700);}
  File lessonDir(){File d=new File(getFilesDir(),"lessons");d.mkdirs();return d;}
- void saveLesson(){try{File f=new File(lessonDir(),board.lesson.id+".ts");File tmp=new File(lessonDir(),board.lesson.id+".tmp");FileOutputStream o=new FileOutputStream(tmp);o.write(board.lesson.serialize().getBytes("UTF-8"));o.flush();o.getFD().sync();o.close();if(f.exists()){File bak=new File(lessonDir(),board.lesson.id+".bak");bak.delete();f.renameTo(bak);}tmp.renameTo(f);prefs().edit().putString("lastId",board.lesson.id).apply();statusView.setText("Autosaved "+new SimpleDateFormat("h:mm:ss a",Locale.US).format(new Date())+"  •  "+board.lesson.pages.size()+" page(s)");}catch(Exception e){statusView.setText("Autosave failed: "+e.getMessage());}}
- Lesson loadLesson(String id){if(id==null||id.isEmpty())return null;try{File f=new File(lessonDir(),id+".ts");if(!f.exists())return null;return Lesson.parse(readFile(f));}catch(Exception e){return null;}}
+ void saveLesson(){try{File f=new File(lessonDir(),board.lesson.id+".ts");File tmp=new File(lessonDir(),board.lesson.id+".tmp");String data=board.lesson.serialize();FileOutputStream o=new FileOutputStream(tmp);o.write(data.getBytes("UTF-8"));o.flush();o.getFD().sync();o.close();
+  if(Lesson.parse(readFile(tmp))==null){tmp.delete();statusView.setText("Autosave check failed — previous lesson kept safe");return;}
+  if(f.exists()){File bak=new File(lessonDir(),board.lesson.id+".bak");bak.delete();f.renameTo(bak);}tmp.renameTo(f);prefs().edit().putString("lastId",board.lesson.id).apply();statusView.setText("Autosaved "+new SimpleDateFormat("h:mm:ss a",Locale.US).format(new Date())+"  •  "+board.lesson.pages.size()+" page(s)");}catch(Exception e){statusView.setText("Autosave failed: "+e.getMessage());}}
+ Lesson loadLesson(String id){if(id==null||id.isEmpty())return null;try{File f=new File(lessonDir(),id+".ts");if(f.exists()){Lesson l=Lesson.parse(readFile(f));if(l!=null)return l;}
+  File bak=new File(lessonDir(),id+".bak");if(bak.exists())return Lesson.parse(readFile(bak));return null;}catch(Exception e){return null;}}
  String readFile(File f)throws Exception{ByteArrayOutputStream b=new ByteArrayOutputStream();FileInputStream i=new FileInputStream(f);byte[] buf=new byte[8192];int n;while((n=i.read(buf))>0)b.write(buf,0,n);i.close();return b.toString("UTF-8");}
  void newLesson(){
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(8),dp(4),dp(8),dp(4));
@@ -165,8 +189,8 @@ public class MainActivity extends Activity{
  }
  void confirm(String title,String msg,Runnable r){new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("Yes",(d,w)->r.run()).setNegativeButton("Cancel",null).show();}
  void colourDialog(){
-  int[] cols={Color.BLACK,Color.WHITE,Color.RED,Color.BLUE,Color.rgb(0,150,0),Color.rgb(255,180,0),Color.rgb(255,110,0),Color.rgb(130,0,200),Color.rgb(255,80,160),Color.rgb(120,72,20),Color.GRAY,Color.rgb(0,170,200)};
-  String[] names={"Black","White","Red","Blue","Green","Yellow","Orange","Purple","Pink","Brown","Grey","Cyan","Custom HEX…"};
+  int[] cols={Color.BLACK,Color.WHITE,Color.RED,Color.BLUE,Color.rgb(0,150,0),Color.rgb(255,180,0),Color.rgb(255,110,0),Color.rgb(130,0,200),Color.rgb(255,80,160),Color.rgb(120,72,20),Color.GRAY,Color.rgb(0,170,200),Color.rgb(0,114,178),Color.rgb(213,94,0),Color.rgb(0,158,115),Color.rgb(204,121,167)};
+  String[] names={"Black","White","Red","Blue","Green","Yellow","Orange","Purple","Pink","Brown","Grey","Cyan","Colour-blind safe: blue","Colour-blind safe: orange","Colour-blind safe: green","Colour-blind safe: pink","Custom HEX…"};
   new AlertDialog.Builder(this).setTitle("Colour").setItems(names,(d,w)->{if(w<cols.length){board.color=cols[w];prefs().edit().putInt("color",board.color).apply();refreshToolButtons();toast(names[w]);}else{EditText e=new EditText(this);e.setHint("#0B6BFF");new AlertDialog.Builder(this).setTitle("HEX colour").setView(e).setPositiveButton("Use",(dd,ww)->{try{board.color=Color.parseColor(e.getText().toString().trim());prefs().edit().putInt("color",board.color).apply();refreshToolButtons();}catch(Exception ex){toast("Invalid HEX");}}).setNegativeButton("Cancel",null).show();}}).show();
  }
  void sizeDialog(){
@@ -180,35 +204,143 @@ public class MainActivity extends Activity{
    .setNeutralButton("Chemistry subscripts",(d,w)->{String t=chemFormat(e.getText().toString());if(!t.trim().isEmpty())board.insertText(t,48);})
    .setNegativeButton("Cancel",null).show();
  }
- String chemFormat(String s){
-  String sub="₀₁₂₃₄₅₆₇₈₉";StringBuilder out=new StringBuilder();boolean afterLetter=false;
-  for(char c:s.toCharArray()){if(Character.isDigit(c)&&afterLetter)out.append(sub.charAt(c-'0'));else{out.append(c);if(Character.isLetter(c)||c==')')afterLetter=true;else if(c==' ')afterLetter=false;}}
-  return out.toString().replace("->","→").replace("<=>","⇌").replace("+","⁺").replace("⁺⁺","²⁺");
- }
+ String chemFormat(String s){return Chem.formatFormula(s);}
  void pagesDialog(){
-  String[] acts={"Add page","Duplicate page","Delete page","Move page left","Move page right","Go to page…"};
-  new AlertDialog.Builder(this).setTitle("Pages: "+(board.lesson.current+1)+" / "+board.lesson.pages.size()).setItems(acts,(d,w)->{
+  Page cur=board.page();
+  String[] acts={"Add page","Duplicate page","Delete page","Move page left","Move page right","Go to page…","Page thumbnails",
+   (cur.bookmark?"Remove bookmark ★":"Bookmark this page ★"),"Rename page…","Rotate page 90°","Search text in lesson…","Export selected pages as PDF…"};
+  new AlertDialog.Builder(this).setTitle("Pages: "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+(cur.name.isEmpty()?"":" — "+cur.name)).setItems(acts,(d,w)->{
+   if(w==6){thumbnailsDialog();return;}
+   if(w==10){searchLessonDialog();return;}
+   if(w==11){exportSelectedDialog();return;}
+   if(w==8){EditText e=new EditText(this);e.setText(cur.name);e.setHint("Page name");
+    new AlertDialog.Builder(this).setTitle("Rename page").setView(e).setPositiveButton("Save",(dd,ww)->{cur.name=e.getText().toString().trim();scheduleSave();updateLabels();}).setNegativeButton("Cancel",null).show();return;}
    board.pushUndo();
    if(w==0){board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;}
    else if(w==1){board.lesson.pages.add(board.lesson.current+1,board.page().copy());board.lesson.current++;}
    else if(w==2){if(board.lesson.pages.size()>1){board.lesson.pages.remove(board.lesson.current);board.lesson.current=Math.max(0,board.lesson.current-1);}else toast("Keep at least one page");}
    else if(w==3&&board.lesson.current>0){Collections.swap(board.lesson.pages,board.lesson.current,board.lesson.current-1);board.lesson.current--;}
    else if(w==4&&board.lesson.current<board.lesson.pages.size()-1){Collections.swap(board.lesson.pages,board.lesson.current,board.lesson.current+1);board.lesson.current++;}
-   else if(w==5){String[] p=new String[board.lesson.pages.size()];for(int i=0;i<p.length;i++)p[i]="Page "+(i+1);new AlertDialog.Builder(this).setTitle("Go to page").setItems(p,(dd,ww)->{board.lesson.current=ww;board.invalidate();updateLabels();}).show();return;}
+   else if(w==5){String[] p=new String[board.lesson.pages.size()];
+    for(int i=0;i<p.length;i++){Page pg=board.lesson.pages.get(i);p[i]="Page "+(i+1)+(pg.bookmark?" ★":"")+(pg.name.isEmpty()?"":" — "+pg.name);}
+    new AlertDialog.Builder(this).setTitle("Go to page").setItems(p,(dd,ww)->{board.lesson.current=ww;board.invalidate();updateLabels();scheduleSave();}).show();return;}
+   else if(w==7){cur.bookmark=!cur.bookmark;toast(cur.bookmark?"Bookmarked":"Bookmark removed");}
+   else if(w==9){cur.rotation=(cur.rotation+90)%360;toast("Page rotated "+cur.rotation+"°");}
    board.invalidate();updateLabels();scheduleSave();
   }).show();
  }
+ void thumbnailsDialog(){
+  GridView g=new GridView(this);g.setNumColumns(3);g.setPadding(dp(8),dp(8),dp(8),dp(8));
+  ArrayList<Bitmap> thumbs=new ArrayList<>();
+  for(int i=0;i<board.lesson.pages.size();i++)thumbs.add(board.renderPage(i,360,270));
+  g.setAdapter(new BaseAdapter(){
+   public int getCount(){return thumbs.size();}
+   public Object getItem(int i){return thumbs.get(i);}
+   public long getItemId(int i){return i;}
+   public View getView(int i,View convert,ViewGroup parent){
+    LinearLayout cell=new LinearLayout(MainActivity.this);cell.setOrientation(LinearLayout.VERTICAL);cell.setPadding(dp(4),dp(4),dp(4),dp(4));
+    ImageView iv=new ImageView(MainActivity.this);iv.setImageBitmap(thumbs.get(i));iv.setAdjustViewBounds(true);
+    iv.setContentDescription("Page "+(i+1)+" thumbnail");cell.addView(iv);
+    TextView tv=new TextView(MainActivity.this);Page pg=board.lesson.pages.get(i);
+    tv.setText("Page "+(i+1)+(pg.bookmark?" ★":"")+(pg.name.isEmpty()?"":" — "+pg.name));tv.setTextSize(12);cell.addView(tv);
+    return cell;}
+  });
+  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Pages — tap to open").setView(g).setNegativeButton("Close",null).create();
+  g.setOnItemClickListener((parent,view,pos,id)->{board.lesson.current=pos;board.invalidate();updateLabels();scheduleSave();dlg.dismiss();showHome(false);});
+  dlg.show();
+ }
+ void searchLessonDialog(){
+  EditText e=new EditText(this);e.setHint("Word or phrase to find on board pages");
+  new AlertDialog.Builder(this).setTitle("Search lesson text").setView(e)
+   .setPositiveButton("Search",(d,w)->{
+     String q=e.getText().toString().toLowerCase(Locale.US).trim();if(q.isEmpty())return;
+     ArrayList<String> hits=new ArrayList<>();ArrayList<Integer> pages=new ArrayList<>();
+     for(int i=0;i<board.lesson.pages.size();i++)for(Obj o:board.lesson.pages.get(i).objs)
+      if(o.type==Obj.TEXT&&o.text.toLowerCase(Locale.US).contains(q)){hits.add("Page "+(i+1)+": "+o.text.replace("\n"," ").substring(0,Math.min(60,o.text.length())));pages.add(i);break;}
+     // PDF text layer, if this lesson came from a PDF with extractable text
+     if(board.lesson.extra!=null&&board.lesson.extra.startsWith("pdf:")){
+      try{File f=new File(board.lesson.extra.substring(4));
+       if(f.exists()){byte[] bytes=new byte[(int)Math.min(f.length(),20_000_000)];FileInputStream in=new FileInputStream(f);int n=in.read(bytes);in.close();
+        List<String> texts=Analysis.pdfPageTexts(Arrays.copyOf(bytes,Math.max(0,n)));
+        for(int i=0;i<texts.size();i++)if(texts.get(i).toLowerCase(Locale.US).contains(q)){
+         int at=texts.get(i).toLowerCase(Locale.US).indexOf(q);
+         hits.add("PDF text p."+(i+1)+": …"+texts.get(i).substring(Math.max(0,at-30),Math.min(texts.get(i).length(),at+50))+"…");pages.add(-1);}}
+      }catch(Exception ex){}
+     }
+     if(hits.isEmpty()){toast("Not found. Note: scanned PDFs have no text layer to search.");return;}
+     String[] arr=hits.toArray(new String[0]);
+     new AlertDialog.Builder(this).setTitle(hits.size()+" result(s)").setItems(arr,(dd,ww)->{
+       int pg=pages.get(ww);if(pg>=0){board.lesson.current=pg;board.invalidate();updateLabels();showHome(false);}}).show();
+   }).setNegativeButton("Cancel",null).show();
+ }
+ void pdfStudioDialog(){
+  String[] acts={"Import PDF pages","Page thumbnails","Search lesson / PDF text","Bookmarks","Rotate current page 90°",
+   "Reorder: move page left","Reorder: move page right","Delete current page","Export all pages as PDF","Export selected pages as PDF…",
+   "Share original imported PDF","Slides: import PDF / images / PPTX text"};
+  new AlertDialog.Builder(this).setTitle("PDF & Presentation Studio").setItems(acts,(d,w)->{try{
+   switch(w){
+    case 0:pickFile(REQ_PDF,"application/pdf");break;
+    case 1:thumbnailsDialog();break;
+    case 2:searchLessonDialog();break;
+    case 3:{ArrayList<String> names=new ArrayList<>();ArrayList<Integer> idx=new ArrayList<>();
+      for(int i=0;i<board.lesson.pages.size();i++)if(board.lesson.pages.get(i).bookmark){names.add("★ Page "+(i+1)+" "+board.lesson.pages.get(i).name);idx.add(i);}
+      if(names.isEmpty())toast("No bookmarks yet — Pages → Bookmark this page");
+      else new AlertDialog.Builder(this).setTitle("Bookmarks").setItems(names.toArray(new String[0]),(dd,ww)->{board.lesson.current=idx.get(ww);board.invalidate();updateLabels();showHome(false);}).show();
+      break;}
+    case 4:board.pushUndo();board.page().rotation=(board.page().rotation+90)%360;board.invalidate();scheduleSave();break;
+    case 5:if(board.lesson.current>0){board.pushUndo();Collections.swap(board.lesson.pages,board.lesson.current,board.lesson.current-1);board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}break;
+    case 6:if(board.lesson.current<board.lesson.pages.size()-1){board.pushUndo();Collections.swap(board.lesson.pages,board.lesson.current,board.lesson.current+1);board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}break;
+    case 7:confirm("Delete this page?","The page and its annotations will be removed (Undo can restore).",()->{if(board.lesson.pages.size()>1){board.pushUndo();board.lesson.pages.remove(board.lesson.current);board.lesson.current=Math.max(0,board.lesson.current-1);board.invalidate();updateLabels();scheduleSave();}});break;
+    case 8:exportPdf();break;
+    case 9:exportSelectedDialog();break;
+    case 10:shareOriginalPdf();break;
+    case 11:pickFile(REQ_SLIDES,"*/*");break;
+   }}catch(Exception e){toast("PDF studio: "+e.getMessage());}}).show();
+ }
+ void exportSelectedDialog(){
+  EditText e=new EditText(this);e.setHint("Pages e.g. 1,3,5-7");e.setText(String.valueOf(board.lesson.current+1));
+  new AlertDialog.Builder(this).setTitle("Export selected pages as PDF").setView(e)
+   .setPositiveButton("Export",(d,w)->{try{
+     TreeSet<Integer> sel=new TreeSet<>();
+     for(String part:e.getText().toString().split(",")){part=part.trim();if(part.isEmpty())continue;
+      if(part.contains("-")){String[] r=part.split("-");int a=Integer.parseInt(r[0].trim()),b=Integer.parseInt(r[1].trim());
+       for(int i=Math.min(a,b);i<=Math.max(a,b);i++)if(i>=1&&i<=board.lesson.pages.size())sel.add(i-1);}
+      else{int i=Integer.parseInt(part.trim());if(i>=1&&i<=board.lesson.pages.size())sel.add(i-1);}}
+     if(sel.isEmpty()){toast("No valid pages in that range");return;}
+     exportPdfPages(new ArrayList<>(sel));
+    }catch(Exception ex){toast("Use pages like 1,3,5-7");}})
+   .setNegativeButton("Cancel",null).show();
+ }
+ Uri exportPdfPages(List<Integer> pages)throws Exception{
+  PdfDocument doc=new PdfDocument();int num=1;
+  for(int i:pages){PdfDocument.PageInfo info=new PdfDocument.PageInfo.Builder(1191,842,num++).create();PdfDocument.Page pg=doc.startPage(info);
+   Bitmap bm=board.renderPage(i,1600,1131);pg.getCanvas().drawBitmap(bm,null,new RectF(0,0,1191,842),null);doc.finishPage(pg);}
+  ContentValues cv=new ContentValues();cv.put(MediaStore.Files.FileColumns.DISPLAY_NAME,board.lesson.title.replaceAll("[^A-Za-z0-9 _-]","")+"-selected.pdf");
+  cv.put(MediaStore.Files.FileColumns.MIME_TYPE,"application/pdf");cv.put(MediaStore.Files.FileColumns.RELATIVE_PATH,"Documents/TeachingStudio");
+  Uri uri=getContentResolver().insert(MediaStore.Files.getContentUri("external"),cv);OutputStream out=getContentResolver().openOutputStream(uri);doc.writeTo(out);out.close();doc.close();
+  toast(pages.size()+" page(s) exported to Documents/TeachingStudio");return uri;
+ }
+ void shareOriginalPdf()throws Exception{
+  if(board.lesson.extra==null||!board.lesson.extra.startsWith("pdf:")){toast("This lesson has no imported original PDF");return;}
+  File f=new File(board.lesson.extra.substring(4));if(!f.exists()){toast("Original PDF file no longer on phone");return;}
+  ContentValues cv=new ContentValues();cv.put(MediaStore.Files.FileColumns.DISPLAY_NAME,board.lesson.title.replaceAll("[^A-Za-z0-9 _-]","")+"-original.pdf");
+  cv.put(MediaStore.Files.FileColumns.MIME_TYPE,"application/pdf");cv.put(MediaStore.Files.FileColumns.RELATIVE_PATH,"Documents/TeachingStudio");
+  Uri uri=getContentResolver().insert(MediaStore.Files.getContentUri("external"),cv);OutputStream out=getContentResolver().openOutputStream(uri);
+  FileInputStream in=new FileInputStream(f);byte[] b=new byte[16384];int n;while((n=in.read(b))>0)out.write(b,0,n);in.close();out.close();
+  Intent i=new Intent(Intent.ACTION_SEND);i.setType("application/pdf");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+  startActivity(Intent.createChooser(i,"Share original PDF"));
+ }
  void backgroundDialog(){
-  String[] names={"White","Black","Graph paper","Engineering grid","Ruled notebook","Dotted","Isometric","Coordinate axes with numbers","Polar grid","Log grid","Custom colour (current pen colour)"};
-  String[] keys={"white","black","graph","engineering","ruled","dots","isometric","axes","polar","log","custom"};
-  new AlertDialog.Builder(this).setTitle("Background").setItems(names,(d,w)->{board.pushUndo();Page p=board.page();p.bg=keys[w];p.bgColor=keys[w].equals("black")?Color.BLACK:keys[w].equals("custom")?board.color:Color.WHITE;board.invalidate();scheduleSave();}).show();
+  String[] names={"White","Black","Green board","Dark board","Light board","Graph paper","Engineering grid","Ruled notebook","Dotted","Isometric","Coordinate axes with numbers","Polar grid","Log grid","Custom colour (current pen colour)"};
+  String[] keys={"white","black","green","black","white","graph","engineering","ruled","dots","isometric","axes","polar","log","custom"};
+  new AlertDialog.Builder(this).setTitle("Background").setItems(names,(d,w)->{board.pushUndo();Page p=board.page();p.bg=keys[w];p.bgColor=keys[w].equals("black")?Color.BLACK:keys[w].equals("green")?Color.rgb(0,77,58):keys[w].equals("custom")?board.color:Color.WHITE;board.invalidate();scheduleSave();}).show();
  }
  void pickFile(int code,String type){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);if(code==REQ_SLIDES)i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","image/*","application/vnd.openxmlformats-officedocument.presentationml.presentation"});startActivityForResult(i,code);}
  protected void onActivityResult(int req,int res,Intent data){
   super.onActivityResult(req,res,data);if(res!=RESULT_OK||data==null)return;
   if(req==REQ_RECORD){startRecordingService(data);return;}
   Uri uri=data.getData();if(uri==null)return;
-  try{if(req==REQ_IMAGE)importImage(uri);else if(req==REQ_PDF)importPdf(uri);else if(req==REQ_SLIDES)importSlides(uri);else if(req==REQ_IMPORT)importBackup(uri);}catch(Exception e){toast("Import failed: "+e.getMessage());}
+  try{if(req==REQ_IMAGE)importImage(uri);else if(req==REQ_PDF)importPdf(uri);else if(req==REQ_SLIDES)importSlides(uri);else if(req==REQ_IMPORT)importBackup(uri);else if(req==REQ_QUESTION_IMPORT)importQuestionFile(uri);}catch(Exception e){toast("Import failed: "+e.getMessage());}
  }
  File copyUri(Uri uri,String ext)throws Exception{
   File dir=new File(getFilesDir(),"imports");dir.mkdirs();File f=new File(dir,System.currentTimeMillis()+ext);
@@ -226,7 +358,9 @@ public class MainActivity extends Activity{
    Bitmap bm=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);bm.eraseColor(Color.WHITE);pg.render(bm,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);pg.close();
    File img=new File(getFilesDir(),"imports/pdf_"+System.currentTimeMillis()+"_"+i+".png");FileOutputStream out=new FileOutputStream(img);bm.compress(Bitmap.CompressFormat.PNG,100,out);out.close();bm.recycle();
    Page page=new Page();Obj o=new Obj(Obj.IMAGE);o.path=img.getAbsolutePath();o.x=0;o.y=0;o.w=1000;o.h=1000f*H/W;o.locked=true;page.objs.add(o);board.lesson.pages.add(page);}
-  renderer.close();pfd.close();board.lesson.current=start;board.resetView();updateLabels();scheduleSave();toast(count+" PDF pages added — write over them");
+  renderer.close();pfd.close();board.lesson.extra="pdf:"+f.getAbsolutePath();
+  for(int i=start;i<board.lesson.pages.size();i++)board.lesson.pages.get(i).name="PDF page "+(i-start+1);
+  board.lesson.current=start;board.resetView();updateLabels();scheduleSave();toast(count+" PDF pages added — write over them");
  }
  void importSlides(Uri uri)throws Exception{
   String type=getContentResolver().getType(uri);
@@ -246,84 +380,247 @@ public class MainActivity extends Activity{
  }
  int slideNum(String s){try{return Integer.parseInt(s.replaceAll("\\D+",""));}catch(Exception e){return 0;}}
  void toolsDialog(){
-  String[] acts={"Mathematics toolbox","Physics toolbox","Chemistry toolbox","Periodic table","Graphing calculator","Scientific calculator","Formula library","Question bank","Timer / countdown","Split screen","Voice notes","Symbols & Greek letters","Selected object: duplicate / resize / rotate / delete","Templates"};
+  String[] acts={"Mathematics toolbox","Physics toolbox","Chemistry toolbox","Periodic table (118 elements)","Graphing calculator (multi-graph)","Scientific calculator","Formula library (searchable)","Question bank (search & filters)","Chemical equation balancer","Chemistry calculation assistant","Timer / countdown","Split screen","Voice notes","Symbols & Greek letters","Selected object / multi-select","Templates","PDF studio","Deco 640 setup wizard","Help & guides"};
   new AlertDialog.Builder(this).setTitle("Teaching Tools").setItems(acts,(d,w)->{
-   if(w==0)mathsDialog();else if(w==1)physicsDialog();else if(w==2)chemistryDialog();else if(w==3)periodicDialog();
-   else if(w==4)graphDialog();else if(w==5)calculatorDialog();else if(w==6)formulaDialog();else if(w==7)questionDialog();
-   else if(w==8)timerDialog();else if(w==9)splitDialog();else if(w==10)voiceDialog();else if(w==11)symbolsDialog();else if(w==12)selectedDialog();else templatesDialog();
+   switch(w){case 0:mathsDialog();break;case 1:physicsDialog();break;case 2:chemistryDialog();break;case 3:periodicDialog();break;
+    case 4:graphDialog();break;case 5:calculatorDialog();break;case 6:formulaDialog();break;case 7:questionDialog();break;
+    case 8:balancerDialog();break;case 9:chemCalcDialog();break;case 10:timerDialog();break;case 11:splitDialog();break;
+    case 12:voiceDialog();break;case 13:symbolsDialog();break;case 14:selectedDialog();break;case 15:templatesDialog();break;
+    case 16:pdfStudioDialog();break;case 17:decoWizard();break;default:helpDialog();}
   }).show();
  }
  void insertSymbol(String s){board.insertText(s,52);setTool("select");}
- void mathsDialog(){
-  String[] items={"Coordinate axes","Number line","Venn diagram","Fraction template","Equation: ax² + bx + c = 0","√  ∫  Σ  π  θ  Δ  ∞  ≤  ≥  ≠","Trig: sin cos tan","Vectors: a⃗ = xi⃗ + yj⃗","Matrix template","Graph y = x²"};
-  new AlertDialog.Builder(this).setTitle("Mathematics").setItems(items,(d,w)->{
-   if(w==0)insertShape("axes",640,480);else if(w==1)insertShape("numberline",760,180);else if(w==2)insertShape("venn",560,380);
-   else if(w==3)board.insertText("  numerator\n─────────\n denominator",48);
-   else if(w==9)board.insertGraph("x^2");else insertSymbol(items[w].contains(":")?items[w].substring(items[w].indexOf(':')+1).trim():items[w]);
+ void diagramMenu(String title,String[][] items){
+  String[] names=new String[items.length];for(int i=0;i<items.length;i++)names[i]=items[i][0];
+  new AlertDialog.Builder(this).setTitle(title).setItems(names,(d,w)->{
+   String kind=items[w][1];
+   if(kind.startsWith("shape:")){String[] a=kind.split(":");insertShape(a[1],Float.parseFloat(a[2]),Float.parseFloat(a[3]));}
+   else if(kind.startsWith("graph:"))board.insertGraph(kind.substring(6));
+   else if(kind.startsWith("text:")){board.insertText(kind.substring(5),44);setTool("select");}
+   else insertSymbol(kind);
+   showHome(false);
   }).show();
+ }
+ void mathsDialog(){
+  diagramMenu("Mathematics",new String[][]{
+   {"Coordinate axes","shape:axes:640:480"},{"Number line","shape:numberline:760:180"},{"Venn diagram","shape:venn:560:380"},
+   {"Triangle","shape:triangle:480:420"},{"Right-angled triangle","shape:righttriangle:480:420"},{"Circle","shape:circle:420:420"},
+   {"Parallelogram","shape:parallelogram:520:340"},{"Pentagon","shape:pentagon:420:420"},{"Hexagon","shape:hexagon:420:420"},
+   {"Cube (3D)","shape:cube:440:440"},{"Cylinder","shape:cylinder:360:480"},{"Cone","shape:cone:420:480"},{"Sphere","shape:sphere:420:420"},
+   {"Angle","shape:angle:460:360"},{"Bearing diagram","shape:bearing:480:480"},{"Vector arrow","shape:arrow:460:160"},
+   {"Histogram","shape:histogram:640:480"},{"Bar chart","shape:barchart:640:480"},{"Pie chart","shape:piechart:480:480"},
+   {"Box plot","shape:boxplot:720:320"},{"Probability tree","shape:probtree:680:480"},{"Cumulative frequency curve","shape:cumfreq:640:480"},
+   {"Frequency polygon","shape:freqpoly:640:480"},{"Transformation (translation)","shape:transformation:640:480"},
+   {"Ruler","shape:ruler:760:160"},{"Protractor","shape:protractor:640:340"},
+   {"Fraction template","text:  numerator\n─────────\n denominator"},
+   {"Quadratic: ax² + bx + c = 0","text:ax² + bx + c = 0"},
+   {"Matrix template","text:⎡ a  b ⎤\n⎣ c  d ⎦"},
+   {"Vectors: a = xi + yj","text:a⃗ = xi⃗ + yj⃗"},
+   {"Graph y = x²","graph:x^2"},{"Graph y = sin(x)","graph:sin(x)"}});
  }
  void physicsDialog(){
-  String[] items={"Force / vector arrow","Free-body diagram template","Circuit: battery","Circuit: resistor","Circuit: bulb","Circuit: switch","Ammeter","Voltmeter","Capacitor","Ground symbol","Lens / ray diagram","Spring","Pulley","Thermometer","Magnet N–S","Wave: y = sin(x) graph","Motion equations: v = u + at","Units: m/s, m/s², N, J, W, Pa","Ohm's law: V = IR"};
-  new AlertDialog.Builder(this).setTitle("Physics").setItems(items,(d,w)->{
-   if(w==0)insertShape("arrow",420,120);else if(w==1)board.insertText("      ↑ N\n← F   ■   → F\n      ↓ mg",48);
-   else if(w==2)insertShape("battery",420,220);else if(w==3)insertShape("resistor",520,220);
-   else if(w==4)insertShape("bulb",300,380);else if(w==5)insertShape("switch",460,220);else if(w==6)insertShape("ammeter",300,300);
-   else if(w==7)insertShape("voltmeter",300,300);else if(w==8)insertShape("capacitor",460,260);else if(w==9)insertShape("ground",300,300);
-   else if(w==10)insertShape("lens",260,520);else if(w==11)insertShape("spring",560,200);else if(w==12)insertShape("pulley",360,460);
-   else if(w==13)insertShape("thermometer",200,520);else if(w==14)insertShape("magnet",520,220);
-   else if(w==15)board.insertGraph("sin(x)");else insertSymbol(items[w].contains(":")?items[w].substring(items[w].indexOf(':')+1).trim():items[w]);
-  }).show();
+  diagramMenu("Physics",new String[][]{
+   {"Force / vector arrow","shape:arrow:460:160"},{"Free-body diagram","text:      ↑ N\n← F   ■   → F\n      ↓ mg"},
+   {"Inclined plane","shape:inclined:640:420"},{"Projectile motion","shape:projectile:720:440"},
+   {"Cell","shape:cell:460:240"},{"Battery","shape:battery:460:240"},{"Resistor","shape:resistor:540:240"},
+   {"Variable resistor","shape:varresistor:540:260"},{"Diode","shape:diode:460:260"},{"LED","shape:led:460:300"},
+   {"Bulb","shape:bulb:320:400"},{"Switch","shape:switch:480:240"},{"Ammeter","shape:ammeter:320:320"},
+   {"Voltmeter","shape:voltmeter:320:320"},{"Capacitor","shape:capacitor:480:280"},{"Fuse","shape:fuse:480:240"},
+   {"Motor","shape:motor:340:340"},{"Generator","shape:generator:340:340"},{"Transformer","shape:transformer:520:420"},
+   {"Ground symbol","shape:ground:320:320"},{"Convex lens","shape:lens:280:540"},{"Concave lens","shape:concavelens:280:540"},
+   {"Plane mirror","shape:mirror:300:520"},{"Reflection diagram","shape:reflection:640:480"},{"Refraction diagram","shape:refraction:640:520"},
+   {"Transverse wave","shape:wave:720:360"},{"Longitudinal wave","shape:longwave:720:360"},
+   {"Spring","shape:spring:580:220"},{"Pulley","shape:pulley:380:480"},{"Thermometer","shape:thermometer:220:540"},
+   {"Magnet N–S","shape:magnet:540:240"},{"Heating curve","shape:heating:640:480"},{"Energy levels","shape:energylevels:560:520"},
+   {"Atom diagram","shape:atom:480:480"},
+   {"Motion equations","text:v = u + at\ns = ut + ½at²\nv² = u² + 2as"},
+   {"Ohm's law","text:V = IR"},{"Units","text:m/s, m/s², N, J, W, Pa, Ω"}});
  }
  void chemistryDialog(){
-  String[] items={"Benzene ring","Beaker","Conical flask","Test tube","Atom diagram","Reversible arrow ⇌","Reaction arrow →","H₂SO₄   CaCO₃   NH₄⁺   SO₄²⁻   Fe³⁺","pH scale 0 ─────── 7 ─────── 14","Energy profile template","Titration template","Electrochemical cell template","Electron configuration: 1s² 2s² 2p⁶","Type equation with subscripts…"};
-  new AlertDialog.Builder(this).setTitle("Chemistry").setItems(items,(d,w)->{
-   if(w==0)insertShape("benzene",360,360);else if(w==1)insertShape("beaker",380,440);else if(w==2)insertShape("flask",420,480);
-   else if(w==3)insertShape("testtube",220,520);else if(w==4)insertShape("atom",460,460);
-   else if(w==9)board.insertText("Energy\n  │      ╱‾‾╲\n  │  ___╱    ╲___\n  └────────────── Reaction progress",40);
-   else if(w==10)board.insertText("Burette\n   │\n   ▼\n  ╱ ╲  Conical flask\n ╱___╲",44);
-   else if(w==11)board.insertText("Zn │ Zn²⁺ ║ Cu²⁺ │ Cu\n anode      cathode",44);
-   else if(w==13)textDialog("H2SO4 + 2NaOH -> Na2SO4 + 2H2O");
-   else insertSymbol(items[w]);
-  }).show();
+  diagramMenu("Chemistry",new String[][]{
+   {"Benzene ring","shape:benzene:380:380"},{"Beaker","shape:beaker:400:460"},{"Conical flask","shape:flask:440:500"},
+   {"Test tube","shape:testtube:240:540"},{"Burette","shape:burette:260:620"},{"Pipette","shape:pipette:260:620"},
+   {"Measuring cylinder","shape:cylmeasure:320:560"},{"Volumetric flask","shape:volflask:420:560"},
+   {"Funnel","shape:funnel:460:460"},{"Separating funnel","shape:sepfunnel:360:560"},{"Evaporating dish","shape:evapdish:520:360"},
+   {"Crucible + lid","shape:crucible:400:460"},{"Condenser","shape:condenser:680:420"},{"Distillation setup","shape:distillation:760:520"},
+   {"Filtration setup","shape:filtration:560:620"},{"Titration setup","shape:titrationsetup:520:640"},
+   {"Gas collection","shape:gascollect:680:520"},{"Electrolysis cell","shape:electrolysis:640:520"},
+   {"Chromatography","shape:chromatography:420:620"},{"Atom diagram","shape:atom:480:480"},
+   {"Periodic table (118)","text:Open Tools → Periodic table"},
+   {"Equation balancer","text:Open Tools → Chemical equation balancer"},
+   {"pH scale","text:pH  0 ─────── 7 ─────── 14\n    acid   neutral   alkali"},
+   {"Energy profile","text:Energy\n  │      ╱‾‾╲\n  │  ___╱    ╲___\n  └────────────── Reaction progress"},
+   {"Electrochemical cell","text:Zn │ Zn²⁺ ║ Cu²⁺ │ Cu\n anode      cathode"},
+   {"Electron configuration","text:1s² 2s² 2p⁶ 3s² 3p⁶"},
+   {"Common ions","text:NH₄⁺   SO₄²⁻   CO₃²⁻   NO₃⁻   OH⁻   Fe²⁺   Fe³⁺"}});
  }
  void insertShape(String shape,float w,float h){Obj o=new Obj(Obj.SHAPE);o.shape=shape;o.color=board.color;o.width=Math.max(3,board.strokeWidth);o.x=board.wx(board.getWidth()/2f)-w/2;o.y=board.wy(board.getHeight()/2f)-h/2;o.w=w;o.h=h;board.addObj(o);setTool("select");}
  void periodicDialog(){
-  String[] el={"1 H Hydrogen","2 He Helium","3 Li Lithium","4 Be Beryllium","5 B Boron","6 C Carbon","7 N Nitrogen","8 O Oxygen","9 F Fluorine","10 Ne Neon","11 Na Sodium","12 Mg Magnesium","13 Al Aluminium","14 Si Silicon","15 P Phosphorus","16 S Sulfur","17 Cl Chlorine","18 Ar Argon","19 K Potassium","20 Ca Calcium","21 Sc Scandium","22 Ti Titanium","23 V Vanadium","24 Cr Chromium","25 Mn Manganese","26 Fe Iron","27 Co Cobalt","28 Ni Nickel","29 Cu Copper","30 Zn Zinc","31 Ga Gallium","32 Ge Germanium","33 As Arsenic","34 Se Selenium","35 Br Bromine","36 Kr Krypton","47 Ag Silver","53 I Iodine","56 Ba Barium","79 Au Gold","80 Hg Mercury","82 Pb Lead","92 U Uranium"};
-  String[] sym=new String[el.length];for(int i=0;i<el.length;i++)sym[i]=el[i].split(" ")[1]+"\n"+el[i].split(" ")[0];
-  GridView g=new GridView(this);g.setNumColumns(6);g.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,sym));
-  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Periodic table — tap element to insert").setView(g).setNegativeButton("Close",null).create();
-  g.setOnItemClickListener((p,v,pos,id)->{String[] parts=el[pos].split(" ");board.insertText(parts[1]+" — "+parts[2]+" ("+parts[0]+")",52);setTool("select");dlg.dismiss();});dlg.show();
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText search=new EditText(this);search.setHint("Search name, symbol, number or category (e.g. iron, Fe, 26, halogen)");search.setContentDescription("Search elements");layout.addView(search);
+  ListView list=new ListView(this);layout.addView(list,new LinearLayout.LayoutParams(-1,dp(420)));
+  ArrayList<String[]> rows=new ArrayList<>();
+  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
+  list.setAdapter(adapter);
+  Runnable refresh=()->{rows.clear();adapter.clear();String q=search.getText().toString().toLowerCase(Locale.US).trim();
+   for(String e:Data.ELEMENTS){String[] p=e.split("\\|");
+    if(q.isEmpty()||e.toLowerCase(Locale.US).contains(q)){rows.add(p);
+     adapter.add(p[0]+"  "+p[1]+" — "+p[2]+"   ("+p[7]+", Ar "+p[3]+")");}}
+   adapter.notifyDataSetChanged();};
+  refresh.run();
+  search.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+   public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}
+   public void afterTextChanged(android.text.Editable s){}});
+  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Periodic table — all 118 elements").setView(layout).setNegativeButton("Close",null).create();
+  list.setOnItemClickListener((parent,view,pos,id)->{String[] p=rows.get(pos);
+   String info=p[1]+" — "+p[2]+"\nAtomic number: "+p[0]+"\nRelative atomic mass: "+p[3]+"\nGroup: "+p[4]+"   Period: "+p[5]+"   Block: "+p[6]
+    +"\nCategory: "+p[7]+"\nElectron configuration: "+p[8]+"\nCommon oxidation states: "+p[9];
+   new AlertDialog.Builder(this).setTitle(p[1]+" — "+p[2]).setMessage(info)
+    .setPositiveButton("Insert on board",(d,w)->{board.insertText(info,40);setTool("select");showHome(false);dlg.dismiss();})
+    .setNeutralButton("Insert symbol only",(d,w)->{board.insertText(p[1]+" ("+p[0]+")",56);setTool("select");showHome(false);dlg.dismiss();})
+    .setNegativeButton("Back",null).show();});
+  dlg.show();
  }
  void graphDialog(){
-  EditText e=new EditText(this);e.setText("x^2");e.setHint("e.g. 2x+1, sin(x), sqrt(x), log(x)");
-  new AlertDialog.Builder(this).setTitle("Graphing calculator (offline)").setMessage("Functions: sin cos tan sqrt log ln abs, powers with ^. Inserted graph can be moved with Select.").setView(e)
-   .setPositiveButton("Plot on board",(d,w)->board.insertGraph(e.getText().toString().trim()))
-   .setNeutralButton("Values table",(d,w)->{StringBuilder s=new StringBuilder("x : y\n");for(int x=-5;x<=5;x++)s.append(x).append(" : ").append(String.format("%.3f",Expr.eval(e.getText().toString(),x))).append("\n");board.insertText(s.toString(),36);})
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText e=new EditText(this);e.setText("x^2");e.setHint("One or more, separated by ;  e.g. x^2; 2x+1; sin(x)");e.setContentDescription("Graph expressions");form.addView(e);
+  LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+  EditText lo=new EditText(this);lo.setText("-6");lo.setHint("x from");lo.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+  EditText hi=new EditText(this);hi.setText("6");hi.setHint("x to");hi.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+  row.addView(lo,new LinearLayout.LayoutParams(0,-2,1));row.addView(hi,new LinearLayout.LayoutParams(0,-2,1));form.addView(row);
+  TextView help=new TextView(this);help.setText("Functions: sin cos tan sqrt log ln abs exp, powers with ^. Roots are marked on the graph. Multiple graphs get different colours.");form.addView(help);
+  new AlertDialog.Builder(this).setTitle("Graphing calculator (offline)").setView(form)
+   .setPositiveButton("Plot on board",(d,w)->{String expr=e.getText().toString().trim();if(expr.isEmpty())return;
+     board.insertGraph(expr);if(board.selected!=null)board.selected.extra=lo.getText().toString().trim()+","+hi.getText().toString().trim();board.invalidate();showHome(false);})
+   .setNeutralButton("Analyse",(d,w)->graphAnalyse(e.getText().toString(),parseNum(lo,-6),parseNum(hi,6)))
    .setNegativeButton("Cancel",null).show();
  }
+ double parseNum(EditText e,double def){try{return Double.parseDouble(e.getText().toString().trim());}catch(Exception ex){return def;}}
+ void graphAnalyse(String exprText,double lo,double hi){
+  String[] exprs=exprText.split(";");for(int i=0;i<exprs.length;i++)exprs[i]=exprs[i].trim();
+  String report=Analysis.graphReport(exprs,lo,hi);
+  new AlertDialog.Builder(this).setTitle("Graph analysis").setMessage(report)
+   .setPositiveButton("Insert report",(d,w)->{board.insertText(report,34);setTool("select");showHome(false);})
+   .setNeutralButton("Table of values",(d,w)->{StringBuilder t=new StringBuilder();
+     for(String ex:exprs)t.append(Analysis.table(ex,Math.max(lo,-5),Math.min(hi,5),1)).append("\n\n");
+     board.insertText(t.toString().trim(),34);setTool("select");showHome(false);})
+   .setNegativeButton("Close",null).show();
+ }
  void calculatorDialog(){
-  EditText e=new EditText(this);e.setHint("e.g. sqrt(144)+3^2, sind(30), 5!, 17%5");
-  new AlertDialog.Builder(this).setTitle("Scientific calculator").setView(e)
-   .setPositiveButton("Calculate",(d,w)->{double v=Expr.eval(e.getText().toString(),0);String r=Double.isNaN(v)?"undefined":(v==Math.rint(v)&&Math.abs(v)<1e15?String.valueOf((long)v):String.format("%.10g",v));toast("= "+r);board.insertText(e.getText().toString()+" = "+r,44);})
-   .setNegativeButton("Cancel",null).show();
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText e=new EditText(this);e.setHint("e.g. sqrt(144)+3^2, sind(30), 5!, 17%5, 2^10");e.setContentDescription("Calculator expression");form.addView(e);
+  TextView mode=new TextView(this);mode.setText("Angle mode: "+(Expr.degMode?"DEGREES (sin/cos/tan take degrees)":"RADIANS")+" — sind/cosd/tand always use degrees. Constants: pi, e, phi.");form.addView(mode);
+  new AlertDialog.Builder(this).setTitle("Scientific calculator").setView(form)
+   .setPositiveButton("Calculate",(d,w)->{String expr=e.getText().toString().trim();if(expr.isEmpty())return;
+     double v=Expr.eval(expr,0);String r=Expr.fmt(v);toast("= "+r);
+     board.insertText(expr+" = "+r,44);addCalcHistory(expr+" = "+r);showHome(false);})
+   .setNeutralButton(Expr.degMode?"Use radians":"Use degrees",(d,w)->{Expr.degMode=!Expr.degMode;prefs().edit().putBoolean("degMode",Expr.degMode).apply();toast(Expr.degMode?"Degrees mode":"Radians mode");calculatorDialog();})
+   .setNegativeButton("History",(d,w)->calcHistoryDialog()).show();
+ }
+ void addCalcHistory(String entry){
+  String hist=prefs().getString("calcHistory","");String[] lines=hist.isEmpty()?new String[0]:hist.split("\n");
+  StringBuilder b=new StringBuilder(entry);
+  for(int i=0;i<Math.min(lines.length,29);i++)b.append("\n").append(lines[i]);
+  prefs().edit().putString("calcHistory",b.toString()).apply();
+ }
+ void calcHistoryDialog(){
+  String hist=prefs().getString("calcHistory","");
+  if(hist.isEmpty()){toast("No calculations yet");return;}
+  String[] items=hist.split("\n");
+  new AlertDialog.Builder(this).setTitle("Calculator history — tap to insert").setItems(items,(d,w)->{board.insertText(items[w],44);setTool("select");showHome(false);})
+   .setNegativeButton("Clear history",(d,w)->prefs().edit().remove("calcHistory").apply()).show();
  }
  void symbolsDialog(){
   String[] s={"α β γ δ θ λ μ π σ φ ω","Δ Σ ∫ √ ∞ ≈ ≠ ≤ ≥ ±","→ ⇌ ↑ ↓ ↔ ⇒ ∴ ∵","× ÷ · ⁻¹ ² ³ ½ ¼","°C  Ω  µ  Å"};
   new AlertDialog.Builder(this).setTitle("Symbols").setItems(s,(d,w)->insertSymbol(s[w])).show();
  }
  void selectedDialog(){
-  if(board.selected==null){toast("Tap an object with Select tool first");setTool("select");return;}
-  String[] acts={"Duplicate","Make bigger","Make smaller","Rotate 15°","Bring to front","Send to back","Lock / unlock","Delete"};
-  new AlertDialog.Builder(this).setTitle("Selected object").setItems(acts,(d,w)->{board.pushUndo();Obj o=board.selected;
-   if(w==0){Obj c=o.copy();c.move(36,36);board.page().objs.add(c);board.selected=c;}
-   else if(w==1){o.w*=1.2f;o.h*=1.2f;o.textSize*=1.2f;}
-   else if(w==2){o.w*=0.83f;o.h*=0.83f;o.textSize*=0.83f;}
-   else if(w==3)o.rot+=15;
-   else if(w==4){board.page().objs.remove(o);board.page().objs.add(o);}
-   else if(w==5){board.page().objs.remove(o);board.page().objs.add(0,o);}
-   else if(w==6){o.locked=!o.locked;toast(o.locked?"Locked":"Unlocked");}
-   else{board.page().objs.remove(o);board.selected=null;}
+  if(board.selection.size()>1){multiSelectDialog();return;}
+  if(board.selected==null){toast("Tap an object with Select, or draw a Lasso around objects");setTool("select");return;}
+  Obj o=board.selected;
+  ArrayList<String> acts=new ArrayList<>(Arrays.asList("Duplicate","Make bigger","Make smaller","Rotate 15°","Rotate −15°","Bring forward","Send backward","Bring to front","Send to back",o.locked?"Unlock":"Lock","Delete"));
+  if(o.type==Obj.IMAGE){acts.add("Flip horizontally");acts.add("Flip vertically");acts.add(o.border?"Remove border":"Add border");acts.add("Caption…");acts.add("Crop…");}
+  if(o.type==Obj.TEXT)acts.add("Edit text…");
+  if(o.type==Obj.GRAPH){acts.add("Edit graph…");acts.add("Analyse graph (roots/intersections)");acts.add("Tangent at x = …");}
+  if(o.type==Obj.SHAPE)acts.add("Label…");
+  String[] arr=acts.toArray(new String[0]);
+  new AlertDialog.Builder(this).setTitle("Selected object").setItems(arr,(d,w)->{
+   String a=arr[w];
+   if(a.equals("Caption…")||a.equals("Label…")){EditText e=new EditText(this);e.setText(o.caption);e.setHint("Caption under the image");
+    new AlertDialog.Builder(this).setTitle("Caption").setView(e).setPositiveButton("Save",(dd,ww)->{board.pushUndo();o.caption=e.getText().toString();board.invalidate();scheduleSave();}).setNegativeButton("Cancel",null).show();return;}
+   if(a.equals("Crop…")){cropDialog(o);return;}
+   if(a.equals("Edit text…")){EditText e=new EditText(this);e.setText(o.text);e.setMinLines(3);
+    new AlertDialog.Builder(this).setTitle("Edit text").setView(e).setPositiveButton("Save",(dd,ww)->{board.pushUndo();o.text=e.getText().toString();board.invalidate();scheduleSave();}).setNegativeButton("Cancel",null).show();return;}
+   if(a.equals("Edit graph…")){EditText e=new EditText(this);e.setText(o.text);e.setHint("e.g. x^2; 2x+1");
+    new AlertDialog.Builder(this).setTitle("Edit graph").setView(e).setPositiveButton("Save",(dd,ww)->{board.pushUndo();o.text=e.getText().toString().trim();board.invalidate();scheduleSave();}).setNegativeButton("Cancel",null).show();return;}
+   if(a.startsWith("Analyse graph")){String[] ex=o.text.split(";");for(int i=0;i<ex.length;i++)ex[i]=ex[i].trim();graphAnalyse(o.text,-6,6);return;}
+   if(a.startsWith("Tangent")){EditText e=new EditText(this);e.setHint("x value, e.g. 1");e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+    new AlertDialog.Builder(this).setTitle("Tangent line").setView(e).setPositiveButton("Add tangent",(dd,ww)->{try{double x0=Double.parseDouble(e.getText().toString().trim());
+      String first=o.text.split(";")[0].trim();board.pushUndo();o.text=o.text+"; "+Analysis.tangent(first,x0);board.invalidate();scheduleSave();toast("Tangent added");}catch(Exception ex){toast("Enter a number");}}).setNegativeButton("Cancel",null).show();return;}
+   board.pushUndo();
+   switch(a){
+    case "Duplicate":{Obj c=o.copy();c.move(36,36);board.page().objs.add(c);board.selected=c;board.selection.clear();board.selection.add(c);break;}
+    case "Make bigger":o.w*=1.2f;o.h*=1.2f;o.textSize*=1.2f;break;
+    case "Make smaller":o.w*=0.83f;o.h*=0.83f;o.textSize*=0.83f;break;
+    case "Rotate 15°":o.rot+=15;break;
+    case "Rotate −15°":o.rot-=15;break;
+    case "Bring forward":board.layerSelection(true);return;
+    case "Send backward":board.layerSelection(false);return;
+    case "Bring to front":board.page().objs.remove(o);board.page().objs.add(o);break;
+    case "Send to back":board.page().objs.remove(o);board.page().objs.add(0,o);break;
+    case "Lock":case "Unlock":o.locked=!o.locked;toast(o.locked?"Locked":"Unlocked");break;
+    case "Delete":board.page().objs.remove(o);board.selected=null;board.selection.clear();break;
+    case "Flip horizontally":o.flipX=!o.flipX;break;
+    case "Flip vertically":o.flipY=!o.flipY;break;
+    case "Add border":case "Remove border":o.border=!o.border;break;
+   }
    board.invalidate();scheduleSave();}).show();
+ }
+ void cropDialog(Obj o){
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(12),dp(6),dp(12),dp(6));
+  SeekBar[] bars=new SeekBar[4];String[] names={"Crop left %","Crop top %","Crop right %","Crop bottom %"};
+  float[] vals={o.cropL,o.cropT,o.cropR,o.cropB};
+  for(int i=0;i<4;i++){bars[i]=new SeekBar(this);bars[i].setMax(45);bars[i].setProgress(Math.round(vals[i]*100));bars[i].setContentDescription(names[i]);layout.addView(labelled(names[i],bars[i]));}
+  new AlertDialog.Builder(this).setTitle("Crop image").setView(layout)
+   .setPositiveButton("Apply crop",(d,w)->{board.pushUndo();o.cropL=bars[0].getProgress()/100f;o.cropT=bars[1].getProgress()/100f;o.cropR=bars[2].getProgress()/100f;o.cropB=bars[3].getProgress()/100f;board.invalidate();scheduleSave();})
+   .setNeutralButton("Reset crop",(d,w)->{board.pushUndo();o.cropL=o.cropT=o.cropR=o.cropB=0;board.invalidate();scheduleSave();})
+   .setNegativeButton("Cancel",null).show();
+ }
+ void multiSelectDialog(){
+  String[] acts={"Duplicate selection","Delete selection","Group","Ungroup","Lock all","Unlock all","Bring forward","Send backward",
+   "Align left","Align right","Align centre","Align top","Align bottom","Align middle","Distribute horizontally","Distribute vertically","Clear selection"};
+  new AlertDialog.Builder(this).setTitle(board.selection.size()+" objects selected").setItems(acts,(d,w)->{
+   switch(w){
+    case 0:board.duplicateSelection();break;case 1:board.deleteSelection();break;
+    case 2:board.groupSelection();toast("Grouped — tap any member to select all");break;
+    case 3:board.ungroupSelection();toast("Ungrouped");break;
+    case 4:board.lockSelection(true);break;case 5:board.lockSelection(false);break;
+    case 6:board.layerSelection(true);break;case 7:board.layerSelection(false);break;
+    case 8:board.alignSelection("left");break;case 9:board.alignSelection("right");break;case 10:board.alignSelection("centre");break;
+    case 11:board.alignSelection("top");break;case 12:board.alignSelection("bottom");break;case 13:board.alignSelection("middle");break;
+    case 14:board.distributeSelection(true);break;case 15:board.distributeSelection(false);break;
+    case 16:board.selection.clear();board.selected=null;board.invalidate();break;
+   }
+   scheduleSave();}).show();
+ }
+ void shapeSuggestDialog(Obj stroke,String shape){
+  new AlertDialog.Builder(this).setTitle("Shape recognised: "+shape)
+   .setMessage("Replace your freehand stroke with a clean "+shape+"? Your original stroke stays if you reject.")
+   .setPositiveButton("Accept",(d,w)->{RectF b=stroke.bounds();board.pushUndo();board.page().objs.remove(stroke);
+     Obj o=new Obj(Obj.SHAPE);o.shape=shape;o.color=stroke.color;o.width=stroke.width;o.alpha=stroke.alpha;
+     o.x=b.left;o.y=b.top;o.w=b.width();o.h=b.height();board.page().objs.add(o);board.selected=o;board.selection.clear();board.selection.add(o);
+     board.invalidate();scheduleSave();})
+   .setNegativeButton("Keep my stroke",null).show();
+ }
+ void eraserDialog(){
+  String[] acts={"Mode: "+(board.eraserMode.equals("pixel")?"Pixel (removes touched part of stroke)":"Stroke (removes whole stroke)")+" — tap to switch",
+   "Eraser size: "+Math.round(board.eraserSize)+" — tap to adjust"};
+  new AlertDialog.Builder(this).setTitle("Eraser settings").setItems(acts,(d,w)->{
+   if(w==0){board.eraserMode=board.eraserMode.equals("pixel")?"stroke":"pixel";prefs().edit().putString("eraserMode",board.eraserMode).apply();toast("Eraser: "+board.eraserMode);setTool("eraser");}
+   else{SeekBar s=new SeekBar(this);s.setMax(120);s.setProgress((int)board.eraserSize);s.setContentDescription("Eraser size");
+    new AlertDialog.Builder(this).setTitle("Eraser size").setView(s).setPositiveButton("Done",(dd,ww)->{board.eraserSize=Math.max(8,s.getProgress());prefs().edit().putFloat("eraserSize",board.eraserSize).apply();}).show();}
+  }).show();
  }
  void templatesDialog(){
   String[] t={"Mathematics lesson","Physics lesson","Chemistry lesson","Exam solution","Graph page","Lesson plan","Timed test","Homework","Revision checklist","Practical / experiment","Word problem (given–find–solve)","Mark-scheme review"};
@@ -337,16 +634,18 @@ public class MainActivity extends Activity{
   }).show();
  }
  void exportDialog(){
-  String[] acts={"Export page as PNG (Pictures/TeachingStudio)","Export page as JPEG","Export all pages as PDF (Documents/TeachingStudio)","Send PDF to WhatsApp","Send page image to WhatsApp","Share page image","Backup lesson file (share)","Import lesson backup"};
+  String[] acts={"Export page as PNG (Pictures/TeachingStudio)","Export page as JPEG","Export all pages as PDF (Documents/TeachingStudio)","Export selected pages as PDF…","Send PDF to WhatsApp","Send page image to WhatsApp","Share page image","Backup lesson file (share)","Import lesson backup","Share original imported PDF"};
   new AlertDialog.Builder(this).setTitle("Export").setItems(acts,(d,w)->{try{
    if(w==0)saveImage(Bitmap.CompressFormat.PNG,"png");
    else if(w==1)saveImage(Bitmap.CompressFormat.JPEG,"jpg");
    else if(w==2)exportPdf();
-   else if(w==3)sharePdfWhatsApp();
-   else if(w==4)shareImageWhatsApp();
-   else if(w==5)shareImage();
-   else if(w==6)shareBackup();
-   else pickFile(REQ_IMPORT,"*/*");
+   else if(w==3)exportSelectedDialog();
+   else if(w==4)sharePdfWhatsApp();
+   else if(w==5)shareImageWhatsApp();
+   else if(w==6)shareImage();
+   else if(w==7)shareBackup();
+   else if(w==8)pickFile(REQ_IMPORT,"*/*");
+   else shareOriginalPdf();
   }catch(Exception e){toast("Export failed: "+e.getMessage());}}).show();
  }
  Uri saveImage(Bitmap.CompressFormat fmt,String ext)throws Exception{
@@ -371,16 +670,28 @@ public class MainActivity extends Activity{
   Intent i=new Intent(Intent.ACTION_SEND);i.setType("application/octet-stream");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share lesson backup"));}
  void recordDialog(){
   String state=RecordingService.recording?(RecordingService.paused?"Paused":"Recording "+fmtTime(System.currentTimeMillis()-RecordingService.startedAt)+" — tap Stop when finished"):"Not recording";
-  String[] acts={"Start recording (screen + microphone)","Pause","Resume","Stop & save MP4","Quality: "+recordQuality+"p (tap to change)","Open recordings folder info"};
+  long freeMb=getFilesDir().getFreeSpace()/1048576;
+  String preset=recordQuality<=480?"Low (480p, ~11 MB/10 min)":recordQuality>=1080?"High (1080p, ~45 MB/10 min)":"Standard (720p, ~26 MB/10 min)";
+  String[] acts={"Start recording (screen + microphone)","Pause","Resume","Stop & save MP4",
+   "Preset: "+preset+" — tap to change","Storage: "+freeMb+" MB free","Open recordings folder info"};
   new AlertDialog.Builder(this).setTitle("Recording Studio\n"+state).setItems(acts,(d,w)->{
    if(w==0)requestRecord();
    else if(w==1)serviceAction("PAUSE");
    else if(w==2)serviceAction("RESUME");
-   else if(w==3){serviceAction("STOP");toast("Recording saved to Movies/TeachingStudio");}
-   else if(w==4){recordQuality=recordQuality==480?720:recordQuality==720?1080:480;prefs().edit().putInt("quality",recordQuality).apply();toast("Quality "+recordQuality+"p");}
-   else new AlertDialog.Builder(this).setTitle("Recordings").setMessage("Recordings save as MP4 in Movies/TeachingStudio. Open Gallery or Files to play, rename, delete or share. Android shows its own recording permission and indicator; Meet internal audio from other apps cannot be captured unless Android permits it — your microphone is recorded.").setPositiveButton("OK",null).show();
+   else if(w==3){serviceAction("STOP");stopRecTimer();toast("Recording saved to Movies/TeachingStudio");}
+   else if(w==4){String[] presets={"Low — 480p, smaller file, cooler phone","Standard — 720p (recommended)","High — 1080p, largest file"};
+     new AlertDialog.Builder(this).setTitle("Recording preset").setItems(presets,(dd,ww)->{recordQuality=ww==0?480:ww==1?720:1080;prefs().edit().putInt("quality",recordQuality).apply();toast(presets[ww]);recordDialog();}).show();}
+   else if(w==5)toast(freeMb+" MB free. Standard preset uses about 2.6 MB per minute.");
+   else new AlertDialog.Builder(this).setTitle("Recordings").setMessage("Recordings save as MP4 in Movies/TeachingStudio. Open Gallery or Files to play, rename, delete or share. Android shows its own recording permission and indicator.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.").setPositiveButton("OK",null).show();
   }).show();
  }
+ void startRecTimer(){
+  stopRecTimer();
+  recTick=new Runnable(){public void run(){
+   if(RecordingService.recording){statusView.setText((RecordingService.paused?"❚❚ Recording paused ":"● Recording ")+fmtTime(System.currentTimeMillis()-RecordingService.startedAt)+"  •  Record → Stop to save");handler.postDelayed(this,1000);}}};
+  handler.post(recTick);
+ }
+ void stopRecTimer(){if(recTick!=null)handler.removeCallbacks(recTick);recTick=null;}
  void serviceAction(String a){Intent i=new Intent(this,RecordingService.class);i.setAction(a);startService(i);}
  void requestRecord(){
   if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -391,31 +702,81 @@ public class MainActivity extends Activity{
  void startRecordingService(Intent data){
   // data here is the MediaProjection result intent; resultCode is RESULT_OK (-1) captured via onActivityResult res check
   Intent i=new Intent(this,RecordingService.class);i.putExtra("code",RESULT_OK);i.putExtra("data",data);i.putExtra("quality",recordQuality);
+  i.putExtra("fps",recordQuality>=1080?30:24);i.putExtra("bitrate",recordQuality>=1080?6000000:recordQuality>=720?3500000:1500000);
   if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);
+  startRecTimer();
   toast("Recording started — return to board and teach");
+ }
+ void setLive(boolean on){
+  live=on;topScroll.setVisibility(live?View.GONE:View.VISIBLE);
+  toolScroll.setVisibility(live||!moreTools?View.GONE:View.VISIBLE);
+  titleRow.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);
+  liveChip.setVisibility(live?View.VISIBLE:View.GONE);liveNav.setVisibility(live?View.VISIBLE:View.GONE);
+  showHome(false);
  }
  void liveDialog(){
   int battery=batteryPercent();
   new AlertDialog.Builder(this).setTitle("Live Teaching Mode")
-   .setMessage("Battery: "+battery+"%\n\n1. Tap Enter Live Mode (clean board, screen stays awake).\n2. Tap Open Google Meet, join your meeting.\n3. In Meet tap Share screen → Start sharing.\n4. Switch back to Teaching Studio and write with Deco 640. Students see this screen.\n5. Switch to Meet anytime to manage the meeting.\n\nThis app works alongside Meet; it does not control Meet.")
-   .setPositiveButton(live?"Exit Live Mode":"Enter Live Mode",(d,w)->{live=!live;topScroll.setVisibility(live?View.GONE:View.VISIBLE);toolScroll.setVisibility(live||!moreTools?View.GONE:View.VISIBLE);titleRow.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);showHome(false);toast(live?"Live mode: clean board":"Live mode off");})
+   .setMessage("Battery: "+battery+"%"+(battery>=0&&battery<25?" — plug in before a long lesson":"")+"\n\n1. Tap Enter Live Mode (clean board, screen stays awake, Pen/Eraser/Colour/Undo/Redo/More stay visible).\n2. Tap Open Google Meet, join your meeting.\n3. In Meet tap Share screen → Start sharing.\n4. Switch back to Teaching Studio and write with Deco 640. Students see this screen.\n5. Use ◀ Page / Page ▶ and Timer on the board; switch to Meet anytime to manage the meeting.\n\nThis app works alongside Meet; it does not control Meet and does not capture Meet internal audio.")
+   .setPositiveButton(live?"Exit Live Mode":"Enter Live Mode",(d,w)->{setLive(!live);toast(live?"Live mode: clean board":"Live mode off");})
    .setNeutralButton("Open Google Meet",(d,w)->{Intent i=getPackageManager().getLaunchIntentForPackage("com.google.android.apps.meetings");if(i==null)i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://meet.google.com/"));startActivity(i);})
    .setNegativeButton("Close",null).show();
  }
  int batteryPercent(){Intent i=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));if(i==null)return -1;int level=i.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=i.getIntExtra(BatteryManager.EXTRA_SCALE,100);return scale>0?level*100/scale:-1;}
+ String usbReport(){
+  StringBuilder s=new StringBuilder();
+  UsbManager usb=(UsbManager)getSystemService(USB_SERVICE);HashMap<String,UsbDevice> devs=usb.getDeviceList();
+  if(devs.isEmpty())s.append("No USB device detected. Connect Deco 640 with USB-C OTG adapter, then reopen.\n");
+  for(UsbDevice d:devs.values())s.append("• ").append(d.getProductName()).append(" (").append(d.getManufacturerName()).append(") VID=").append(d.getVendorId()).append(" PID=").append(d.getProductId()).append("\n");
+  return s.toString();
+ }
+ String inputReport(){
+  StringBuilder s=new StringBuilder();
+  InputManager im=(InputManager)getSystemService(INPUT_SERVICE);
+  for(int id:im.getInputDeviceIds()){InputDevice d=im.getInputDevice(id);if(d==null)continue;
+   s.append("• ").append(d.getName()).append(" sources=").append(d.getSources());
+   try{InputDevice.MotionRange pr=d.getMotionRange(MotionEvent.AXIS_PRESSURE);
+    if(pr!=null)s.append(" pressureRange=").append(pr.getMin()).append("..").append(pr.getMax());
+    InputDevice.MotionRange tr=d.getMotionRange(MotionEvent.AXIS_TILT);
+    if(tr!=null)s.append(" tiltRange=").append(tr.getMin()).append("..").append(tr.getMax());}catch(Exception e){}
+   s.append("\n");}
+  return s.toString();
+ }
  void diagnosticsDialog(){
   StringBuilder s=new StringBuilder();
-  s.append("Last input:\n").append(board.lastInput).append("\n\nUSB devices:\n");
-  UsbManager usb=(UsbManager)getSystemService(USB_SERVICE);HashMap<String,UsbDevice> devs=usb.getDeviceList();
-  if(devs.isEmpty())s.append("None detected. Connect Deco 640 with USB-C OTG adapter, then reopen this screen.\n");
-  for(UsbDevice d:devs.values())s.append("• ").append(d.getProductName()).append(" (").append(d.getManufacturerName()).append(") VID=").append(d.getVendorId()).append(" PID=").append(d.getProductId()).append("\n");
-  s.append("\nInput devices:\n");
-  InputManager im=(InputManager)getSystemService(INPUT_SERVICE);
-  for(int id:im.getInputDeviceIds()){InputDevice d=im.getInputDevice(id);if(d!=null)s.append("• ").append(d.getName()).append(" sources=").append(d.getSources()).append("\n");}
-  s.append("\nApp: Teaching Studio v1.2 (versionCode 3)\nAutosave: on (atomic write + backup copy)\nLessons on phone: ").append(lessonDir().list()==null?0:lessonDir().list().length).append(" file(s)\nFree storage: ").append(getFilesDir().getFreeSpace()/1048576).append(" MB\nTheme: ").append(dark?"dark":"light").append("  Pressure: ").append(board.pressureOn?"on":"off").append("\nShortcuts: stylus button 1 = pen/eraser, button 2 = undo; Ctrl+Z/Y, P/E/S/L keys.\n");
-  s.append("\nDeco 640: Android 10+ supported by XPPen; 16,384 pressure levels and 60° tilt in hardware. This app uses whatever pressure/tilt/buttons Android exposes — draw a test stroke, then reopen Diagnostics to see actual values. If pressure stays 1.000, Android/driver is not exposing pressure and strokes use fixed width.\nBattery: ").append(batteryPercent()).append("%");
+  s.append("Last input:\n").append(board.lastInput).append("\n\nUSB devices:\n").append(usbReport());
+  s.append("\nInput devices:\n").append(inputReport());
+  s.append("\nApp: Teaching Studio v").append(VERSION_NAME).append(" (versionCode ").append(VERSION_CODE).append(")\nAutosave: on (atomic write, verified, backup copy)\nLessons on phone: ").append(lessonDir().list()==null?0:lessonDir().list().length).append(" file(s)\nFree storage: ").append(getFilesDir().getFreeSpace()/1048576).append(" MB\nTheme: ").append(dark?"dark":"light").append("  Pressure: ").append(board.pressureOn?board.pressureCurve:"off").append("  Eraser: ").append(board.eraserMode).append(" ").append(Math.round(board.eraserSize)).append("\nPalm rejection: ").append(board.palmReject?"on":"off").append("  Stylus only: ").append(board.stylusOnly?"on":"off").append("\nStylus buttons: 1=").append(board.btn1Action).append(", 2=").append(board.btn2Action).append(" (only if Android exposes them)\nBattery: ").append(batteryPercent()).append("%\n");
+  s.append("\nDeco 640: Android 10+ supported by XPPen; 16,384 pressure levels and 60° tilt in hardware. This app uses whatever pressure/tilt/buttons/hover Android exposes — draw a test stroke, then reopen Diagnostics. If pressure stays 1.000, Android/driver is not exposing pressure and strokes use the selected curve at full width. Nothing here is faked.");
   new AlertDialog.Builder(this).setTitle("Input Diagnostics").setMessage(s.toString())
-   .setPositiveButton("Calibration",(d,w)->calibrationDialog()).setNegativeButton("Close",null).show();
+   .setPositiveButton("Deco 640 setup wizard",(d,w)->decoWizard())
+   .setNeutralButton("Calibration",(d,w)->calibrationDialog()).setNegativeButton("Close",null).show();
+ }
+ void decoWizard(){
+  String usb=usbReport();boolean connected=!usb.startsWith("No USB");
+  String msg="STEP 1 — Connect: plug the Deco 640 cable into the tablet, then into the Galaxy A07 with the USB-to-USB-C OTG adapter.\n\n"
+   +"STEP 2 — Detection: "+(connected?"USB device found:\n"+usb:"no USB device seen yet. Check the OTG adapter direction and cable, then tap Refresh.")
+   +"\nSTEP 3 — Test movement: tap 'Test on board', hover/move the pen. A teal circle shows hover if Android reports it.\n\n"
+   +"STEP 4 — Test writing: write your name. Then open Diagnostics: tool should say stylus and pressure should change as you press harder (only if the Samsung driver exposes it).\n\n"
+   +"STEP 5 — Test erasing: tap Eraser (or the pen's eraser end / button if exposed) and rub out a stroke.\n\n"
+   +"STEP 6 — Buttons: press each stylus button while watching Diagnostics buttons= value. Configure actions in Settings → Stylus buttons.\n\n"
+   +"STEP 7 — Calibration: if ink is offset from the pen tip, run Calibration and save (stored per orientation).\n\n"
+   +"Honest limit: XPPen lists 16,384 pressure levels + 60° tilt for the hardware, but the Galaxy A07 Android input stack decides what this app receives. Diagnostics shows the real values; nothing is simulated.";
+  new AlertDialog.Builder(this).setTitle("XP-Pen Deco 640 setup").setMessage(msg)
+   .setPositiveButton("Test on board",(d,w)->{showHome(false);setTool("pen");toast("Write a test stroke, then open Diagnostics");})
+   .setNeutralButton("Refresh detection",(d,w)->decoWizard())
+   .setNegativeButton("Calibration",(d,w)->calibrationDialog()).show();
+ }
+ void loadCalibration(){
+  boolean land=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
+  String k=land?"calibLand":"calibPort";
+  board.calibX=prefs().getFloat(k+"X",1f);board.calibY=prefs().getFloat(k+"Y",1f);
+  board.calibOffX=prefs().getFloat(k+"OffX",0f);board.calibOffY=prefs().getFloat(k+"OffY",0f);
+ }
+ void saveCalibration(){
+  boolean land=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
+  String k=land?"calibLand":"calibPort";
+  prefs().edit().putFloat(k+"X",board.calibX).putFloat(k+"Y",board.calibY).putFloat(k+"OffX",board.calibOffX).putFloat(k+"OffY",board.calibOffY).apply();
  }
  void calibrationDialog(){
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
@@ -425,24 +786,87 @@ public class MainActivity extends Activity{
   SeekBar ox=new SeekBar(this);ox.setMax(200);ox.setProgress((int)board.calibOffX+100);layout.addView(labelled("Horizontal offset",ox));
   SeekBar oy=new SeekBar(this);oy.setMax(200);oy.setProgress((int)board.calibOffY+100);layout.addView(labelled("Vertical offset",oy));
   new AlertDialog.Builder(this).setTitle("Stylus calibration").setView(layout)
-   .setPositiveButton("Apply",(d,w)->{board.calibX=0.8f+sx.getProgress()/100f;board.calibY=0.8f+sy.getProgress()/100f;board.calibOffX=ox.getProgress()-100;board.calibOffY=oy.getProgress()-100;toast("Calibration applied");})
-   .setNeutralButton("Reset",(d,w)->{board.calibX=1;board.calibY=1;board.calibOffX=0;board.calibOffY=0;})
+   .setPositiveButton("Apply & save",(d,w)->{board.calibX=0.8f+sx.getProgress()/100f;board.calibY=0.8f+sy.getProgress()/100f;board.calibOffX=ox.getProgress()-100;board.calibOffY=oy.getProgress()-100;saveCalibration();toast("Calibration saved for this orientation");})
+   .setNeutralButton("Reset",(d,w)->{board.calibX=1;board.calibY=1;board.calibOffX=0;board.calibOffY=0;saveCalibration();})
    .setNegativeButton("Cancel",null).show();
  }
  View labelled(String label,View v){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);TextView t=new TextView(this);t.setText(label);l.addView(t);l.addView(v);return l;}
+ void applyBarPrefs(){
+  // compact: shrink secondary row; left-handed: reverse primary bar order
+  if(toolScroll!=null)toolScroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(compactBar?44:52)));
+  if(primaryBar!=null){ArrayList<View> kids=new ArrayList<>();
+   for(int i=0;i<primaryBar.getChildCount();i++)kids.add(primaryBar.getChildAt(i));
+   boolean reversed=kids.size()>0&&kids.get(0) instanceof Button&&((Button)kids.get(0)).getText().toString().equals("More");
+   if(leftHanded!=reversed){primaryBar.removeAllViews();Collections.reverse(kids);for(View v:kids)primaryBar.addView(v);}}
+ }
  void settingsDialog(){
-  String[] acts={"Theme: "+(dark?"Dark":"Light")+" (tap to switch)","Pressure sensitivity: "+(board.pressureOn?"On":"Off"),"Grid spacing","Keep screen awake: On during lessons","Check for updates (GitHub)","Keyboard & XP-Pen shortcuts","About & limitations"};
+  String[] acts={
+   "Theme: "+(dark?"Dark":"Light")+" (tap to switch)",
+   "High contrast: "+(highContrast?"On":"Off"),
+   "Compact toolbar: "+(compactBar?"On":"Off"),
+   "Left-handed primary bar: "+(leftHanded?"On (More on left)":"Off"),
+   "Pressure curve: "+board.pressureCurve+(board.pressureOn?"":" (pressure off)"),
+   "Ink smoothing: "+(board.smoothing==0?"Off":board.smoothing==1?"Light (recommended)":"Strong"),
+   "Eraser: "+board.eraserMode+" mode, size "+Math.round(board.eraserSize),
+   "Palm rejection (stylus priority): "+(board.palmReject?"On":"Off"),
+   "Stylus-only writing (finger pans only): "+(board.stylusOnly?"On":"Off"),
+   "Shape recognition suggestions: "+(board.recognizeShapes?"On":"Off"),
+   "Stylus buttons: 1="+board.btn1Action+", 2="+board.btn2Action,
+   "Calculator angle mode: "+(Expr.degMode?"Degrees":"Radians"),
+   "Grid spacing",
+   "Deco 640 setup wizard",
+   "Check for updates (GitHub)",
+   "Keyboard & XP-Pen shortcuts",
+   "Help & guides (offline)",
+   "About & limitations"};
   new AlertDialog.Builder(this).setTitle("Settings").setItems(acts,(d,w)->{
-   if(w==0){dark=!dark;prefs().edit().putBoolean("dark",dark).apply();applyTheme();toast(dark?"Dark theme":"Light theme");}
-   else if(w==1){board.pressureOn=!board.pressureOn;prefs().edit().putBoolean("pressure",board.pressureOn).apply();toast("Pressure "+(board.pressureOn?"on":"off"));}
-   else if(w==2){SeekBar s=new SeekBar(this);s.setMax(120);s.setProgress((int)board.grid);new AlertDialog.Builder(this).setTitle("Grid spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.grid=Math.max(16,s.getProgress());prefs().edit().putFloat("grid",board.grid).apply();board.invalidate();}).show();}
-   else if(w==3)toast("Screen stays awake while app is open");
-   else if(w==4)checkUpdates(true);
-   else if(w==5)new AlertDialog.Builder(this).setTitle("Shortcuts").setMessage("XP-Pen Deco 640:\n• Stylus button 1: toggle Pen / Eraser\n• Stylus button 2: Undo\n• Eraser end (if exposed by Android): erases\n\nKeyboard (Bluetooth/USB):\nCtrl+Z undo • Ctrl+Y redo\nP pen • E eraser • S select • L laser\nCtrl+S save now • Ctrl+T timer\n+ / − zoom • F fit page").setPositiveButton("OK",null).show();
-   else new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v1.2 — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons depend on Android driver exposure; check Diagnostics.\n• PDF pages are rendered for annotation; PDF text search is not available in this build.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone via Android MediaProjection; other apps' protected audio is not captured.\n• Google Meet screen sharing uses Meet's own Share screen.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
+   switch(w){
+    case 0:dark=!dark;prefs().edit().putBoolean("dark",dark).apply();applyTheme();toast(dark?"Dark theme":"Light theme");break;
+    case 1:highContrast=!highContrast;board.highContrast=highContrast;prefs().edit().putBoolean("highContrast",highContrast).apply();applyTheme();break;
+    case 2:compactBar=!compactBar;prefs().edit().putBoolean("compactBar",compactBar).apply();applyBarPrefs();break;
+    case 3:leftHanded=!leftHanded;prefs().edit().putBoolean("leftHanded",leftHanded).apply();applyBarPrefs();break;
+    case 4:pressureDialog();break;
+    case 5:{String[] opts={"Off — raw points","Light — quadratic smoothing (recommended)","Strong — extra averaging"};
+      new AlertDialog.Builder(this).setTitle("Ink smoothing").setItems(opts,(dd,ww)->{board.smoothing=ww;prefs().edit().putInt("smoothing",ww).apply();board.invalidate();toast(opts[ww]);}).show();break;}
+    case 6:eraserDialog();break;
+    case 7:board.palmReject=!board.palmReject;prefs().edit().putBoolean("palmReject",board.palmReject).apply();toast("Palm rejection "+(board.palmReject?"on — finger ignored while stylus writes":"off"));break;
+    case 8:board.stylusOnly=!board.stylusOnly;prefs().edit().putBoolean("stylusOnly",board.stylusOnly).apply();toast(board.stylusOnly?"Stylus-only writing on":"Finger writing allowed");break;
+    case 9:board.recognizeShapes=!board.recognizeShapes;prefs().edit().putBoolean("recognize",board.recognizeShapes).apply();toast("Shape recognition "+(board.recognizeShapes?"on — you accept or reject each suggestion":"off"));break;
+    case 10:stylusButtonsDialog();break;
+    case 11:Expr.degMode=!Expr.degMode;prefs().edit().putBoolean("degMode",Expr.degMode).apply();toast(Expr.degMode?"Degrees mode":"Radians mode");break;
+    case 12:{SeekBar s=new SeekBar(this);s.setMax(120);s.setProgress((int)board.grid);new AlertDialog.Builder(this).setTitle("Grid spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.grid=Math.max(16,s.getProgress());prefs().edit().putFloat("grid",board.grid).apply();board.invalidate();}).show();break;}
+    case 13:decoWizard();break;
+    case 14:checkUpdates(true);break;
+    case 15:new AlertDialog.Builder(this).setTitle("Shortcuts").setMessage("XP-Pen Deco 640 (where Android exposes buttons):\n• Button 1: "+board.btn1Action+"\n• Button 2: "+board.btn2Action+"\n• Eraser end (if exposed): erases\n\nKeyboard (Bluetooth/USB):\nCtrl+Z undo • Ctrl+Y redo\nP pen • E eraser • S select • L laser\nCtrl+S save now • Ctrl+T timer\n+ / − zoom • F fit page").setPositiveButton("OK",null).show();break;
+    case 16:helpDialog();break;
+    default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet screen sharing uses Meet's own Share screen.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
+   }}).show();
+ }
+ void pressureDialog(){
+  String[] opts={"Off — fixed width","Natural","Soft — light touch gives wider line","Firm — press harder for width","Custom exponent…"};
+  new AlertDialog.Builder(this).setTitle("Pressure curve (applies only if Android reports real pressure)").setItems(opts,(d,w)->{
+   if(w==0){board.pressureOn=false;board.pressureCurve="off";}
+   else if(w==4){SeekBar s=new SeekBar(this);s.setMax(250);s.setProgress(Math.round(board.pressureExp*100));s.setContentDescription("Custom pressure exponent");
+    new AlertDialog.Builder(this).setTitle("Custom exponent (0.3 soft … 2.5 firm)").setView(s)
+     .setPositiveButton("Use",(dd,ww)->{board.pressureOn=true;board.pressureCurve="custom";board.pressureExp=Math.max(0.3f,s.getProgress()/100f);
+       prefs().edit().putBoolean("pressure",true).putString("pressureCurve","custom").putFloat("pressureExp",board.pressureExp).apply();toast("Custom pressure curve");})
+     .setNegativeButton("Cancel",null).show();return;}
+   else{board.pressureOn=true;board.pressureCurve=w==1?"natural":w==2?"soft":"firm";}
+   prefs().edit().putBoolean("pressure",board.pressureOn).putString("pressureCurve",board.pressureCurve).apply();
+   toast("Pressure: "+board.pressureCurve);
   }).show();
  }
- public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(!live){moreTools=c.orientation!=Configuration.ORIENTATION_LANDSCAPE;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);}board.invalidate();}
+ void stylusButtonsDialog(){
+  String[] actions={"toggle-eraser","undo","redo","laser","select","none"};
+  String[] labels={"Toggle Pen/Eraser","Undo","Redo","Laser pointer","Select tool","Do nothing"};
+  new AlertDialog.Builder(this).setTitle("Stylus button 1 action").setItems(labels,(d,w)->{
+   board.btn1Action=actions[w];prefs().edit().putString("btn1",actions[w]).apply();
+   new AlertDialog.Builder(this).setTitle("Stylus button 2 action").setItems(labels,(dd,ww)->{
+    board.btn2Action=actions[ww];prefs().edit().putString("btn2",actions[ww]).apply();
+    toast("Buttons set (work only if Android exposes them — see Diagnostics)");}).show();
+  }).show();
+ }
+ public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();if(!live){moreTools=c.orientation!=Configuration.ORIENTATION_LANDSCAPE;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);}board.invalidate();}
  protected void onPause(){super.onPause();saveLesson();}
  protected void onDestroy(){saveLesson();if(voiceRecording)stopVoice();if(voicePlayer!=null)voicePlayer.release();if(timerTick!=null)handler.removeCallbacks(timerTick);super.onDestroy();}
 
@@ -475,17 +899,20 @@ public class MainActivity extends Activity{
    .setNegativeButton("Cancel",null).show();
  }
  void timerDialog(){
-  String[] acts={"Countdown 1 minute","Countdown 2 minutes","Countdown 5 minutes","Countdown 10 minutes","Countdown 15 minutes","Countdown 30 minutes","Countdown 45 minutes","Countdown 60 minutes","Custom minutes…","Stopwatch (count up)","Pause / resume","Reset / hide timer"};
-  new AlertDialog.Builder(this).setTitle("Lesson timer").setItems(acts,(d,w)->{
-   int[] mins={1,2,5,10,15,30,45,60};
-   if(w<8)startCountdown(mins[w]*60L*1000);
-   else if(w==8){EditText e=new EditText(this);e.setInputType(InputType.TYPE_CLASS_NUMBER);e.setHint("Minutes, e.g. 20");
+  String[] acts={"Countdown 5 minutes","Countdown 10 minutes","Countdown 15 minutes","Countdown 20 minutes","Countdown 30 minutes","Countdown 45 minutes","Countdown 60 minutes","Countdown 1 minute","Countdown 2 minutes","Custom minutes…","Name this timer…","Stopwatch (count up)","Pause / resume","Reset / hide timer"};
+  new AlertDialog.Builder(this).setTitle("Lesson timer"+(timerName.isEmpty()?"":" — "+timerName)).setItems(acts,(d,w)->{
+   int[] mins={5,10,15,20,30,45,60,1,2};
+   if(w<9)startCountdown(mins[w]*60L*1000);
+   else if(w==9){EditText e=new EditText(this);e.setInputType(InputType.TYPE_CLASS_NUMBER);e.setHint("Minutes, e.g. 20");
     new AlertDialog.Builder(this).setTitle("Custom countdown").setView(e).setPositiveButton("Start",(dd,ww)->{try{startCountdown(Long.parseLong(e.getText().toString().trim())*60000);}catch(Exception ex){toast("Enter minutes as a number");}}).setNegativeButton("Cancel",null).show();}
-   else if(w==9){countUp=true;countElapsed=0;countStart=System.currentTimeMillis();timerRunning=true;timerView.setVisibility(View.VISIBLE);tickTimer();toast("Stopwatch running — tap timer to pause");}
-   else if(w==10)pauseResumeTimer();
+   else if(w==10){EditText e=new EditText(this);e.setText(timerName);e.setHint("e.g. Classwork, Test, Break");
+    new AlertDialog.Builder(this).setTitle("Timer name").setView(e).setPositiveButton("Save",(dd,ww)->{timerName=e.getText().toString().trim();toast(timerName.isEmpty()?"Timer name cleared":"Timer: "+timerName);}).setNegativeButton("Cancel",null).show();}
+   else if(w==11){countUp=true;countElapsed=0;countStart=System.currentTimeMillis();timerRunning=true;timerView.setVisibility(View.VISIBLE);tickTimer();toast("Stopwatch running — tap timer to pause");}
+   else if(w==12)pauseResumeTimer();
    else{timerRunning=false;timerView.setVisibility(View.GONE);if(timerTick!=null)handler.removeCallbacks(timerTick);}
   }).show();
  }
+ String timerPrefix(){return timerName.isEmpty()?"":timerName+"  ";}
  void startCountdown(long ms){countUp=false;timerLeft=ms;timerEnd=System.currentTimeMillis()+ms;timerRunning=true;timerView.setVisibility(View.VISIBLE);tickTimer();toast("Countdown started");}
  void pauseResumeTimer(){
   if(timerRunning){timerRunning=false;if(countUp)countElapsed+=System.currentTimeMillis()-countStart;else timerLeft=Math.max(0,timerEnd-System.currentTimeMillis());if(timerTick!=null)handler.removeCallbacks(timerTick);timerView.setText(timerView.getText()+"  ❚❚");}
@@ -495,110 +922,262 @@ public class MainActivity extends Activity{
   if(timerTick!=null)handler.removeCallbacks(timerTick);
   timerTick=()->{
    if(!timerRunning)return;
-   if(countUp){timerView.setText("⏱ "+fmtTime(countElapsed+System.currentTimeMillis()-countStart));handler.postDelayed(timerTick,500);return;}
+   if(countUp){timerView.setText(timerPrefix()+"⏱ "+fmtTime(countElapsed+System.currentTimeMillis()-countStart));handler.postDelayed(timerTick,500);return;}
    long left=timerEnd-System.currentTimeMillis();
-   if(left<=0){timerRunning=false;timerView.setText("⏰ Time up!");timerView.setBackground(chip(Color.rgb(198,40,40)));
+   if(left<=0){timerRunning=false;timerView.setText(timerPrefix()+"⏰ Time up!");timerView.setBackground(chip(Color.rgb(198,40,40)));
     try{android.os.Vibrator vib=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(vib!=null)vib.vibrate(android.os.VibrationEffect.createWaveform(new long[]{0,400,200,400},-1));}catch(Exception ignored){}
     try{ToneGenerator tg=new ToneGenerator(AudioManager.STREAM_ALARM,90);tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,1200);}catch(Exception ignored){}
     toast("Time up!");return;}
    timerView.setBackground(chip(left<60000?Color.rgb(198,40,40):Color.argb(220,13,27,48)));
-   timerView.setText("⏳ "+fmtTime(left));handler.postDelayed(timerTick,250);
+   timerView.setText(timerPrefix()+"⏳ "+fmtTime(left));handler.postDelayed(timerTick,250);
   };
   handler.post(timerTick);
  }
  void splitDialog(){
   if(board.lesson.pages.size()<2){toast("Add a second page first — Split shows it as reference");return;}
-  String[] acts=new String[board.lesson.pages.size()+2];
-  acts[0]=board.split?"Turn split screen OFF":"Turn split screen ON (reference page on right)";
-  for(int i=0;i<board.lesson.pages.size();i++)acts[i+1]="Reference: page "+(i+1)+(i==board.lesson.current?" (current page)":"");
-  acts[acts.length-1]="Swap: teach on reference page";
-  new AlertDialog.Builder(this).setTitle("Split screen").setItems(acts,(d,w)->{
+  ArrayList<String> acts=new ArrayList<>();
+  acts.add(board.split?"Turn split screen OFF":"Turn split screen ON (reference page on right)");
+  for(int i=0;i<board.lesson.pages.size();i++)acts.add("Reference: page "+(i+1)+(i==board.lesson.current?" (current page)":""));
+  acts.add("Swap: teach on reference page");
+  acts.add("Reference panel width… ("+Math.round((1-board.splitFrac)*100)+"% for reference)");
+  acts.add("Reference zoom: "+Math.round(board.splitZoom*100)+"% — tap to change");
+  String[] arr=acts.toArray(new String[0]);
+  new AlertDialog.Builder(this).setTitle("Split screen").setItems(arr,(d,w)->{
    if(w==0){board.split=!board.split;if(board.split&&board.splitPage==board.lesson.current)board.splitPage=(board.lesson.current+1)%board.lesson.pages.size();}
-   else if(w==acts.length-1){int ref=board.splitPage;board.splitPage=board.lesson.current;board.lesson.current=ref;board.split=true;updateLabels();scheduleSave();}
+   else if(w==arr.length-3){int ref=board.splitPage;board.splitPage=board.lesson.current;board.lesson.current=ref;board.split=true;updateLabels();scheduleSave();}
+   else if(w==arr.length-2){SeekBar s=new SeekBar(this);s.setMax(40);s.setProgress(Math.round((board.splitFrac-0.35f)*100));s.setContentDescription("Teaching panel width");
+    new AlertDialog.Builder(this).setTitle("Teaching panel width (35–75%)").setView(s)
+     .setPositiveButton("Apply",(dd,ww)->{board.splitFrac=0.35f+s.getProgress()/100f;board.split=true;prefs().edit().putFloat("splitFrac",board.splitFrac).apply();board.invalidate();}).show();return;}
+   else if(w==arr.length-1){board.splitZoom=board.splitZoom>=2f?0.75f:board.splitZoom+0.25f;board.split=true;prefs().edit().putFloat("splitZoom",board.splitZoom).apply();toast("Reference zoom "+Math.round(board.splitZoom*100)+"%");}
    else{board.splitPage=w-1;board.split=true;}
    board.invalidate();showHome(false);toast(board.split?"Split on — write on the left, reference on the right":"Split off");
   }).show();
  }
  void formulaDialog(){
-  String[] cats={"Mathematics formulae","Physics formulae","Chemistry formulae","Constants & units"};
-  new AlertDialog.Builder(this).setTitle("Formula library").setItems(cats,(d,w)->formulaList(w)).show();
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText search=new EditText(this);search.setHint("Search formulae (e.g. quadratic, ohm, moles, probability)");search.setContentDescription("Search formulae");layout.addView(search);
+  ListView list=new ListView(this);layout.addView(list,new LinearLayout.LayoutParams(-1,dp(420)));
+  ArrayList<String[]> rows=new ArrayList<>();
+  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
+  list.setAdapter(adapter);
+  Runnable refresh=()->{rows.clear();adapter.clear();
+   for(String[] f:Data.searchFormulas(search.getText().toString())){rows.add(f);adapter.add(f[0]+" — "+f[1]+": "+f[2]);}
+   adapter.notifyDataSetChanged();};
+  refresh.run();
+  search.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+   public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}
+   public void afterTextChanged(android.text.Editable s){}});
+  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Formula library — tap to insert").setView(layout).setNegativeButton("Close",null).create();
+  list.setOnItemClickListener((parent,view,pos,id)->{String[] f=rows.get(pos);
+   String text=f[1]+"\n"+f[2]+(f[3].isEmpty()?"":"\n"+f[3])+(f[4].isEmpty()?"":"\nExample: "+f[4]);
+   board.insertText(text,40);setTool("select");showHome(false);dlg.dismiss();});
+  dlg.show();
  }
- void formulaList(int cat){
-  String[][] all={
-   {"Quadratic: x = (−b ± √(b²−4ac)) / 2a","Pythagoras: a² + b² = c²","Circle: A = πr²,  C = 2πr","Gradient: m = (y₂−y₁)/(x₂−x₁)","Straight line: y = mx + c","Sine rule: a/sinA = b/sinB = c/sinC","Cosine rule: c² = a² + b² − 2ab·cosC","Area of triangle: ½ab·sinC","Simple interest: I = PRT/100","Compound: A = P(1 + r/100)ⁿ","AP: Tₙ = a + (n−1)d,  Sₙ = n/2[2a+(n−1)d]","GP: Tₙ = arⁿ⁻¹","log: log(ab)=log a + log b","Indices: aᵐ × aⁿ = aᵐ⁺ⁿ","Probability: P = favourable / total","Mean: Σfx / Σf"},
-   {"Speed: v = d/t","Acceleration: a = (v−u)/t","v = u + at","s = ut + ½at²","v² = u² + 2as","Force: F = ma","Weight: W = mg","Momentum: p = mv","Work: W = Fd","Power: P = W/t = VI","KE = ½mv²,  PE = mgh","Ohm: V = IR","Resistance series: R = R₁+R₂","Parallel: 1/R = 1/R₁+1/R₂","Wave: v = fλ","Pressure: P = F/A","Density: ρ = m/V","Lens: 1/f = 1/u + 1/v","Refractive index: n = sin i / sin r"},
-   {"Moles: n = mass / molar mass","Concentration: c = n / V (mol/dm³)","pH = −log[H⁺]","PV = nRT","Rate = change / time","% yield = actual/theoretical × 100","Atom economy = Mr product / ΣMr reactants × 100","Titration: c₁V₁/n₁ = c₂V₂/n₂","Relative formula mass: sum of Ar","Electrolysis: Q = It","Faraday: 1 mol e⁻ = 96,500 C","Bond energy: ΔH = bonds broken − bonds formed"},
-   {"g = 9.81 m/s² (use 10 if exam says so)","c = 3.0 × 10⁸ m/s","Avogadro: 6.02 × 10²³ /mol","1 kWh = 3.6 MJ","0 °C = 273 K","1 atm = 101,325 Pa","π ≈ 3.14159","e ≈ 2.71828"}};
-  String[] items=all[cat];
-  new AlertDialog.Builder(this).setTitle("Tap a formula to put it on the board").setItems(items,(d,w)->{board.insertText(items[w],42);setTool("select");showHome(false);}).show();
+ void loadCustomQuestions(){
+  customQs.clear();
+  try{File f=new File(getFilesDir(),"custom-questions.txt");if(!f.exists())return;
+   for(String line:readFile(f).split("\n")){if(line.trim().isEmpty())continue;Analysis.Q q=Analysis.Q.deserialize(line);if(q!=null)customQs.add(q);}
+  }catch(Exception e){}
+ }
+ void saveCustomQuestions(){
+  try{StringBuilder b=new StringBuilder();for(Analysis.Q q:customQs)b.append(q.serialize()).append("\n");
+   File tmp=new File(getFilesDir(),"custom-questions.tmp");FileOutputStream o=new FileOutputStream(tmp);o.write(b.toString().getBytes("UTF-8"));o.close();
+   tmp.renameTo(new File(getFilesDir(),"custom-questions.txt"));}catch(Exception e){}
+ }
+ void importQuestionFile(Uri uri)throws Exception{
+  File f=copyUri(uri,".txt");String name=f.getName();
+  try{android.database.Cursor c=getContentResolver().query(uri,null,null,null,null);
+   if(c!=null&&c.moveToFirst()){int i=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(i>=0)name=c.getString(i);c.close();}}catch(Exception e){}
+  List<Analysis.Q> imported=Analysis.importQuestions(readFile(f),name);
+  if(imported.isEmpty()){toast("No questions found. See Help → Question import format.");return;}
+  customQs.addAll(imported);saveCustomQuestions();
+  toast(imported.size()+" question(s) imported as your custom questions");
+  questionDialog();
  }
  void questionDialog(){
-  String[] cats={"Mathematics questions","Physics questions","Chemistry questions"};
-  new AlertDialog.Builder(this).setTitle("Question bank (original practice)").setItems(cats,(d,w)->questionList(w)).show();
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText search=new EditText(this);search.setHint("Search topic or question text");search.setContentDescription("Search questions");layout.addView(search);
+  LinearLayout filters=new LinearLayout(this);filters.setOrientation(LinearLayout.HORIZONTAL);
+  Spinner subject=new Spinner(this);subject.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+   new String[]{"All subjects","Mathematics","Further Mathematics","Physics","Chemistry"}));
+  Spinner exam=new Spinner(this);exam.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+   new String[]{"All exams","WAEC","NECO","JAMB","IGCSE","GCSE","A-Level","Custom"}));
+  Spinner diff=new Spinner(this);diff.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+   new String[]{"Any difficulty","Easy","Medium","Hard"}));
+  filters.addView(subject,new LinearLayout.LayoutParams(0,-2,1));
+  filters.addView(exam,new LinearLayout.LayoutParams(0,-2,1));
+  filters.addView(diff,new LinearLayout.LayoutParams(0,-2,1));
+  layout.addView(filters);
+  CheckBox favOnly=new CheckBox(this);favOnly.setText("Favourites only");layout.addView(favOnly);
+  ListView list=new ListView(this);layout.addView(list,new LinearLayout.LayoutParams(-1,dp(380)));
+  ArrayList<Analysis.Q> all=new ArrayList<>(Analysis.builtinQuestions());all.addAll(customQs);
+  String favs=prefs().getString("favQuestions","");
+  for(Analysis.Q q:all)if(!q.custom&&favs.contains("|"+q.question.hashCode()+"|"))q.favourite=true;
+  ArrayList<Analysis.Q> rows=new ArrayList<>();
+  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
+  list.setAdapter(adapter);
+  Runnable refresh=()->{rows.clear();adapter.clear();String q=search.getText().toString().toLowerCase(Locale.US).trim();
+   String sub=subject.getSelectedItem().toString(),ex=exam.getSelectedItem().toString(),df=diff.getSelectedItem().toString();
+   for(Analysis.Q item:all){
+    if(!sub.startsWith("All")&&!item.subject.equals(sub))continue;
+    if(!ex.startsWith("All")&&!item.exam.contains(ex))continue;
+    if(!df.startsWith("Any")&&!item.difficulty.equals(df))continue;
+    if(favOnly.isChecked()&&!item.favourite)continue;
+    if(!q.isEmpty()&&!(item.question+" "+item.topic+" "+item.subject).toLowerCase(Locale.US).contains(q))continue;
+    rows.add(item);
+    adapter.add((item.favourite?"★ ":"")+item.subject+" • "+item.exam+" • "+item.topic+" • "+item.difficulty+" • "+item.marks+" mark(s)\n"+item.question);
+   }
+   if(rows.isEmpty())adapter.add("No questions match — clear filters or import your own.");
+   adapter.notifyDataSetChanged();};
+  refresh.run();
+  search.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+   public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}
+   public void afterTextChanged(android.text.Editable s){}});
+  AdapterView.OnItemSelectedListener sel=new AdapterView.OnItemSelectedListener(){
+   public void onItemSelected(AdapterView<?> parent,View view,int pos,long id){refresh.run();}
+   public void onNothingSelected(AdapterView<?> parent){}};
+  subject.setOnItemSelectedListener(sel);exam.setOnItemSelectedListener(sel);diff.setOnItemSelectedListener(sel);
+  favOnly.setOnCheckedChangeListener((b,checked)->refresh.run());
+  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Question bank (original practice + your imports)").setView(layout)
+   .setNeutralButton("Import my questions…",(d,w)->pickFile(REQ_QUESTION_IMPORT,"*/*"))
+   .setNegativeButton("Close",null).create();
+  list.setOnItemClickListener((parent,view,pos,id)->{if(pos>=rows.size())return;questionActions(rows.get(pos),dlg);});
+  dlg.show();
  }
- void questionList(int cat){
-  String[][][] bank={
-   {{"Solve x² − 5x + 6 = 0.","(x−2)(x−3)=0, so x=2 or x=3."},
-    {"A line passes through (2,3) and (6,11). Find its equation.","Gradient m=(11−3)/(6−2)=2. y−3=2(x−2), so y=2x−1."},
-    {"Simplify (3x²y)(4xy³).","12x³y⁴."},
-    {"A circle has radius 7 cm. Find its area (π=22/7).","A=πr²=(22/7)×49=154 cm²."},
-    {"If f(x)=2x+5, find f⁻¹(x).","y=2x+5 → x=(y−5)/2, so f⁻¹(x)=(x−5)/2."},
-    {"The 3rd term of an AP is 11 and 7th term is 27. Find a and d.","a+2d=11, a+6d=27 → 4d=16, d=4, a=3."}},
-   {{"A car accelerates from rest to 20 m/s in 5 s. Find acceleration and distance.","a=(20−0)/5=4 m/s². s=ut+½at²=0+½×4×25=50 m."},
-    {"A 2 kg mass has velocity 6 m/s. Find momentum and KE.","p=mv=12 kg·m/s. KE=½mv²=½×2×36=36 J."},
-    {"A 12 V battery drives 3 A through a resistor. Find resistance and power.","R=V/I=4 Ω. P=VI=36 W."},
-    {"A wave has frequency 50 Hz and wavelength 6 m. Find speed.","v=fλ=50×6=300 m/s."},
-    {"Find the weight of a 5 kg mass on Earth (g=10 m/s²).","W=mg=5×10=50 N."}},
-   {{"How many moles are in 8 g of NaOH? (Mr=40)","n=m/Mr=8/40=0.20 mol."},
-    {"Balance: CH₄ + O₂ → CO₂ + H₂O.","CH₄ + 2O₂ → CO₂ + 2H₂O."},
-    {"25 cm³ of 0.1 mol/dm³ HCl neutralises NaOH 1:1. Moles of NaOH?","n=cV=0.1×0.025=0.0025 mol."},
-    {"State the electron configuration of chlorine (17).","2, 8, 7 (1s²2s²2p⁶3s²3p⁵)."},
-    {"Calculate Mr of CaCO₃ (Ca=40, C=12, O=16).","40+12+(3×16)=100."}}};
-  String[][] items=bank[cat];String[] qs=new String[items.length];
-  for(int i=0;i<items.length;i++)qs[i]="Q"+(i+1)+". "+items[i][0];
-  new AlertDialog.Builder(this).setTitle("Tap a question — solution goes on the next page").setItems(qs,(d,w)->{
-   board.insertText("Q. "+items[w][0],44);
-   board.pushUndo();Page p=new Page();Obj o=new Obj(Obj.TEXT);o.text="Solution\n"+items[w][1];o.x=40;o.y=40;o.w=900;o.h=400;o.textSize=44;p.objs.add(o);
-   board.lesson.pages.add(board.lesson.current+1,p);updateLabels();scheduleSave();showHome(false);
-   toast("Question on board, solution on next page");
-  }).show();
+ void questionActions(Analysis.Q q,AlertDialog parent){
+  ArrayList<String> acts=new ArrayList<>(Arrays.asList("Insert question (solution on next page)","Insert question only","Insert worked solution only",
+   q.favourite?"Remove from favourites ★":"Save as favourite ★"));
+  if(q.custom){acts.add("Edit custom question");acts.add("Delete custom question");}
+  String[] arr=acts.toArray(new String[0]);
+  new AlertDialog.Builder(this).setTitle(q.subject+" • "+q.topic).setMessage(q.question+"\n\n"+q.exam+" • "+q.difficulty+" • "+q.type+" • "+q.marks+" mark(s)"
+    +(q.custom?"\n(Your imported question)":"\n(Original practice in this exam style — not an official past question)"))
+   .setItems(arr,(d,w)->{
+    if(w==0){board.insertText("Q. "+q.question,44);
+     board.pushUndo();Page p=new Page();Obj o=new Obj(Obj.TEXT);o.text="Solution\n"+q.solution;o.x=40;o.y=40;o.w=900;o.h=400;o.textSize=44;p.objs.add(o);
+     board.lesson.pages.add(board.lesson.current+1,p);updateLabels();scheduleSave();showHome(false);parent.dismiss();toast("Question on board, solution on next page");}
+    else if(w==1){board.insertText("Q. "+q.question,44);showHome(false);parent.dismiss();}
+    else if(w==2){board.insertText("Solution\n"+q.solution,44);showHome(false);parent.dismiss();}
+    else if(w==3){q.favourite=!q.favourite;
+     if(q.custom)saveCustomQuestions();
+     else{String favs=prefs().getString("favQuestions","");String key="|"+q.question.hashCode()+"|";
+      favs=q.favourite?favs+key:favs.replace(key,"");prefs().edit().putString("favQuestions",favs).apply();}
+     toast(q.favourite?"Saved as favourite":"Removed from favourites");parent.dismiss();questionDialog();}
+    else if(w==4){LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+     EditText qe=new EditText(this);qe.setText(q.question);qe.setHint("Question");qe.setMinLines(2);form.addView(qe);
+     EditText ae=new EditText(this);ae.setText(q.solution);ae.setHint("Worked solution");ae.setMinLines(2);form.addView(ae);
+     EditText te=new EditText(this);te.setText(q.topic);te.setHint("Topic");form.addView(te);
+     new AlertDialog.Builder(this).setTitle("Edit custom question").setView(form)
+      .setPositiveButton("Save",(dd,ww)->{q.question=qe.getText().toString();q.solution=ae.getText().toString();q.topic=te.getText().toString();saveCustomQuestions();parent.dismiss();questionDialog();})
+      .setNegativeButton("Cancel",null).show();}
+    else if(w==5)confirm("Delete custom question?","This removes it from your question bank.",()->{customQs.remove(q);saveCustomQuestions();parent.dismiss();questionDialog();});
+   }).show();
  }
  void voiceDialog(){
-  String[] acts={voiceRecording?"Stop voice note":"Record voice note (microphone)","My voice notes — play / delete","About voice notes"};
+  String[] acts={voiceRecording?"Stop voice note":"Record voice note (microphone) — attaches to this lesson & page","My voice notes — play / rename / export","About voice notes"};
   new AlertDialog.Builder(this).setTitle("Voice notes").setItems(acts,(d,w)->{
    if(w==0){if(voiceRecording)stopVoice();else startVoice();}
    else if(w==1)voiceList();
-   else new AlertDialog.Builder(this).setTitle("Voice notes").setMessage("Short audio explanations recorded with the phone microphone, saved offline in the app. Use them for revision or play them during a lesson. For full lesson video use Record (screen + microphone).").setPositiveButton("OK",null).show();
+   else new AlertDialog.Builder(this).setTitle("Voice notes").setMessage("Short audio explanations recorded with the phone microphone, saved offline in the app and attached to the current lesson and page. Rename them, change playback speed, seek, or export/share the M4A. For full lesson video use Record (screen + microphone). No cloud transcription.").setPositiveButton("OK",null).show();
   }).show();
  }
  File voiceDir(){File d=new File(getFilesDir(),"voicenotes");d.mkdirs();return d;}
+ File voiceMeta(File f){return new File(voiceDir(),f.getName()+".meta");}
+ String[] readVoiceMeta(File f){
+  // name, lessonTitle, page
+  try{File m=voiceMeta(f);if(m.exists()){String[] a=readFile(m).split("\n",-1);if(a.length>=3)return a;}}catch(Exception e){}
+  return new String[]{"", "", ""};
+ }
+ void writeVoiceMeta(File f,String name,String lesson,int page){
+  try{FileOutputStream o=new FileOutputStream(voiceMeta(f));o.write((name+"\n"+lesson+"\n"+page).getBytes("UTF-8"));o.close();}catch(Exception e){}
+ }
  void startVoice(){
   if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQ_VOICE_PERM);toast("Allow microphone, then tap Record again");return;}
   try{voiceFile=new File(voiceDir(),"voice_"+System.currentTimeMillis()+".m4a");
    voiceRec=new MediaRecorder();voiceRec.setAudioSource(MediaRecorder.AudioSource.MIC);
    voiceRec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);voiceRec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
    voiceRec.setAudioEncodingBitRate(96000);voiceRec.setAudioSamplingRate(44100);voiceRec.setOutputFile(voiceFile.getAbsolutePath());
-   voiceRec.prepare();voiceRec.start();voiceRecording=true;statusView.setText("Recording voice note… tap Voice notes to stop");toast("Recording voice note");
+   voiceRec.prepare();voiceRec.start();voiceRecording=true;
+   writeVoiceMeta(voiceFile,"",board.lesson.title,board.lesson.current+1);
+   statusView.setText("● Recording voice note for page "+(board.lesson.current+1)+"… tap Voice notes to stop");toast("Recording voice note");
   }catch(Exception e){toast("Voice record failed: "+e.getMessage());}
  }
  void stopVoice(){
   try{voiceRec.stop();}catch(Exception e){}try{voiceRec.release();}catch(Exception e){}
   voiceRec=null;voiceRecording=false;statusView.setText("Voice note saved");toast("Voice note saved offline");
  }
+ String voiceLabel(File f){
+  String[] meta=readVoiceMeta(f);
+  SimpleDateFormat df=new SimpleDateFormat("d MMM, h:mm a",Locale.US);
+  String name=meta[0].isEmpty()?df.format(new Date(f.lastModified())):meta[0];
+  String attach=meta[1].isEmpty()?"":"  •  "+meta[1]+" p."+meta[2];
+  return name+attach+"  ("+(f.length()/1024)+" KB)";
+ }
  void voiceList(){
   File[] files=voiceDir().listFiles((dir,n)->n.endsWith(".m4a"));
   if(files==null||files.length==0){toast("No voice notes yet");return;}
   Arrays.sort(files,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
-  SimpleDateFormat df=new SimpleDateFormat("d MMM, h:mm a",Locale.US);String[] names=new String[files.length];
-  for(int i=0;i<files.length;i++)names[i]=df.format(new Date(files[i].lastModified()))+"  ("+(files[i].length()/1024)+" KB)";
-  new AlertDialog.Builder(this).setTitle("Voice notes").setItems(names,(d,w)->{
-   String[] acts={"Play","Stop playback","Delete"};
-   new AlertDialog.Builder(this).setTitle(names[w]).setItems(acts,(dd,ww)->{
-    if(ww==0){try{if(voicePlayer!=null){voicePlayer.release();}voicePlayer=new MediaPlayer();voicePlayer.setDataSource(files[w].getAbsolutePath());voicePlayer.prepare();voicePlayer.start();toast("Playing voice note");}catch(Exception e){toast("Play failed: "+e.getMessage());}}
-    else if(ww==1){if(voicePlayer!=null){try{voicePlayer.stop();}catch(Exception ignored){}voicePlayer.release();voicePlayer=null;}}
-    else confirm("Delete voice note?","This recording will be deleted from this phone.",()->{files[w].delete();toast("Deleted");});
-   }).show();
+  String[] names=new String[files.length];
+  for(int i=0;i<files.length;i++)names[i]=voiceLabel(files[i]);
+  new AlertDialog.Builder(this).setTitle("Voice notes").setItems(names,(d,w)->voiceActions(files[w])).show();
+ }
+ void voiceActions(File f){
+  String[] acts={"Play / pause with seek & speed","Rename…","Attach to current lesson & page","Export / share M4A","Delete"};
+  new AlertDialog.Builder(this).setTitle(voiceLabel(f)).setItems(acts,(d,w)->{
+   if(w==0)voicePlayerDialog(f);
+   else if(w==1){String[] meta=readVoiceMeta(f);EditText e=new EditText(this);e.setText(meta[0]);e.setHint("Voice note name");
+    new AlertDialog.Builder(this).setTitle("Rename voice note").setView(e)
+     .setPositiveButton("Save",(dd,ww)->{writeVoiceMeta(f,e.getText().toString().trim(),meta[1],meta[2].isEmpty()?0:Integer.parseInt(meta[2]));toast("Renamed");voiceList();})
+     .setNegativeButton("Cancel",null).show();}
+   else if(w==2){String[] meta=readVoiceMeta(f);writeVoiceMeta(f,meta[0],board.lesson.title,board.lesson.current+1);toast("Attached to "+board.lesson.title+" page "+(board.lesson.current+1));}
+   else if(w==3){try{ContentValues cv=new ContentValues();cv.put(MediaStore.Audio.Media.DISPLAY_NAME,f.getName());
+      cv.put(MediaStore.Audio.Media.MIME_TYPE,"audio/mp4");cv.put(MediaStore.Audio.Media.RELATIVE_PATH,"Music/TeachingStudio");
+      Uri uri=getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cv);
+      OutputStream out=getContentResolver().openOutputStream(uri);FileInputStream in=new FileInputStream(f);byte[] b=new byte[16384];int n;
+      while((n=in.read(b))>0)out.write(b,0,n);in.close();out.close();
+      Intent i=new Intent(Intent.ACTION_SEND);i.setType("audio/mp4");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      startActivity(Intent.createChooser(i,"Share voice note"));}catch(Exception e){toast("Export failed: "+e.getMessage());}}
+   else confirm("Delete voice note?","This recording will be deleted from this phone.",()->{f.delete();voiceMeta(f).delete();toast("Deleted");});
   }).show();
+ }
+ void voicePlayerDialog(File f){
+  try{
+   if(voicePlayer!=null){voicePlayer.release();voicePlayer=null;}
+   voicePlayer=new MediaPlayer();voicePlayer.setDataSource(f.getAbsolutePath());voicePlayer.prepare();
+   int duration=voicePlayer.getDuration();
+   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(14),dp(8),dp(14),dp(8));
+   TextView pos=new TextView(this);pos.setText("0:00 / "+fmtTime(duration));layout.addView(pos);
+   SeekBar seek=new SeekBar(this);seek.setMax(Math.max(1,duration));seek.setContentDescription("Playback position");layout.addView(seek);
+   TextView speedLabel=new TextView(this);speedLabel.setText("Speed: 1.0×");layout.addView(speedLabel);
+   SeekBar speed=new SeekBar(this);speed.setMax(12);speed.setProgress(4);speed.setContentDescription("Playback speed");layout.addView(speed);
+   final boolean[] seeking={false};
+   seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+    public void onProgressChanged(SeekBar s,int p,boolean fromUser){if(fromUser&&voicePlayer!=null)voicePlayer.seekTo(p);}
+    public void onStartTrackingTouch(SeekBar s){seeking[0]=true;}
+    public void onStopTrackingTouch(SeekBar s){seeking[0]=false;}});
+   speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+    public void onProgressChanged(SeekBar s,int p,boolean fromUser){
+     float rate=0.5f+p*0.125f;speedLabel.setText("Speed: "+rate+"×");
+     try{if(voicePlayer!=null)voicePlayer.setPlaybackParams(voicePlayer.getPlaybackParams().setSpeed(rate));}catch(Exception e){}}
+    public void onStartTrackingTouch(SeekBar s){}
+    public void onStopTrackingTouch(SeekBar s){}});
+   Runnable[] tick=new Runnable[1];
+   tick[0]=()->{if(voicePlayer!=null){try{int cur=voicePlayer.getCurrentPosition();
+      if(!seeking[0])seek.setProgress(cur);
+      pos.setText(fmtTime(cur)+" / "+fmtTime(duration));}catch(Exception e){}
+     handler.postDelayed(tick[0],400);}};
+   AlertDialog dlg=new AlertDialog.Builder(this).setTitle(voiceLabel(f)).setView(layout)
+    .setPositiveButton("Play / Pause",(d,w)->{})
+    .setNegativeButton("Close",(d,w)->{handler.removeCallbacks(tick[0]);if(voicePlayer!=null){try{voicePlayer.stop();}catch(Exception e){}voicePlayer.release();voicePlayer=null;}})
+    .create();
+   dlg.setOnShowListener(d->{
+    dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+     if(voicePlayer==null)return;
+     if(voicePlayer.isPlaying())voicePlayer.pause();else voicePlayer.start();});
+   });
+   dlg.show();handler.post(tick[0]);voicePlayer.start();
+  }catch(Exception e){toast("Play failed: "+e.getMessage());}
  }
  void sharePdfWhatsApp()throws Exception{
   Uri uri=exportPdf();Intent i=new Intent(Intent.ACTION_SEND);i.setType("application/pdf");
@@ -620,33 +1199,35 @@ public class MainActivity extends Activity{
   new Thread(()->{
    try{
     HttpURLConnection con=(HttpURLConnection)new URL(UPDATE_URL).openConnection();
-    con.setConnectTimeout(8000);con.setReadTimeout(8000);con.setRequestProperty("User-Agent","TeachingStudio/1.2");
+    con.setConnectTimeout(8000);con.setReadTimeout(8000);con.setRequestProperty("User-Agent","TeachingStudio/"+VERSION_NAME);
     BufferedReader br=new BufferedReader(new InputStreamReader(con.getInputStream(),"UTF-8"));
     StringBuilder sb=new StringBuilder();String line;while((line=br.readLine())!=null)sb.append(line);br.close();
     String json=sb.toString();
-    int code=jsonInt(json,"versionCode");String name=jsonStr(json,"versionName");String apk=jsonStr(json,"apkB64Url");String notes=jsonStr(json,"notes");
+    int code=Analysis.jsonInt(json,"versionCode");String name=Analysis.jsonStr(json,"versionName");String apk=Analysis.jsonStr(json,"apkB64Url");String notes=Analysis.jsonStr(json,"notes");String sha=Analysis.jsonStr(json,"sha256");
     handler.post(()->{
-     if(code>3&&apk!=null&&!apk.isEmpty()){
+     if(Analysis.isNewer(code,VERSION_CODE)&&apk!=null&&!apk.isEmpty()){
       new AlertDialog.Builder(this).setTitle("Update available: v"+name)
        .setMessage((notes==null?"":notes+"\n\n")+"Download and install now? Your lessons stay on the phone.")
-       .setPositiveButton("Update now",(d,w)->downloadUpdate(apk))
+       .setPositiveButton("Update now",(d,w)->downloadUpdate(apk,sha))
        .setNegativeButton("Later",null).show();
-     }else if(manual)toast("Teaching Studio v1.2 is up to date");
+     }else if(manual)toast("Teaching Studio v"+VERSION_NAME+" is up to date");
     });
    }catch(Exception e){if(manual)handler.post(()->toast("Update check failed — check internet and try again"));}
   }).start();
  }
  int jsonInt(String j,String k){try{java.util.regex.Matcher m=java.util.regex.Pattern.compile("\""+k+"\"\\s*:\\s*(\\d+)").matcher(j);return m.find()?Integer.parseInt(m.group(1)):-1;}catch(Exception e){return -1;}}
  String jsonStr(String j,String k){try{java.util.regex.Matcher m=java.util.regex.Pattern.compile("\""+k+"\"\\s*:\\s*\"([^\"]*)\"").matcher(j);return m.find()?m.group(1):null;}catch(Exception e){return null;}}
- void downloadUpdate(String apkUrl){
+ void downloadUpdate(String apkUrl,String expectedSha){
   toast("Downloading update…");
   new Thread(()->{
    try{
     HttpURLConnection con=(HttpURLConnection)new URL(apkUrl).openConnection();
-    con.setConnectTimeout(15000);con.setReadTimeout(60000);con.setRequestProperty("User-Agent","TeachingStudio/1.2");
+    con.setConnectTimeout(15000);con.setReadTimeout(60000);con.setRequestProperty("User-Agent","TeachingStudio/"+VERSION_NAME);
     InputStream in=con.getInputStream();ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[16384];int n;
     while((n=in.read(buf))>0)b.write(buf,0,n);in.close();
     byte[] apk=android.util.Base64.decode(b.toString("UTF-8").replaceAll("\\s",""),android.util.Base64.DEFAULT);
+    if(expectedSha!=null&&!expectedSha.isEmpty()&&!Analysis.sha256Hex(apk).equalsIgnoreCase(expectedSha)){
+     handler.post(()->toast("Update download failed its SHA-256 check — not installing. Try again on a stable connection."));return;}
     File f=new File(getCacheDir(),"teaching-studio-update.apk");FileOutputStream out=new FileOutputStream(f);out.write(apk);out.close();
     handler.post(()->{
      Uri uri=Uri.parse("content://com.praise.teachingstudio.update/update.apk");
@@ -659,5 +1240,135 @@ public class MainActivity extends Activity{
    }catch(Exception e){handler.post(()->toast("Update download failed: "+e.getMessage()));}
   }).start();
  }
- public void onBackPressed(){if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live){live=false;topScroll.setVisibility(View.VISIBLE);toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);titleRow.setVisibility(View.VISIBLE);statusView.setVisibility(View.VISIBLE);}else super.onBackPressed();}
+ public void onBackPressed(){if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
+ // ---------- v2.0 additions ----------
+ void balancerDialog(){
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText e=new EditText(this);e.setHint("e.g. CH4 + O2 -> CO2 + H2O   or   Fe2O3 + CO -> Fe + CO2");
+  e.setText("CH4 + O2 -> CO2 + H2O");e.setContentDescription("Chemical equation to balance");form.addView(e);
+  TextView help=new TextView(this);help.setText("Use -> for the arrow, brackets like Ca(OH)2, charges like Fe^3+ or SO4^2-, state symbols (s)(l)(g)(aq) and hydrates CuSO4.5H2O. The result is verified by re-counting every atom before it is shown as balanced.");form.addView(help);
+  new AlertDialog.Builder(this).setTitle("Chemical equation editor & balancer").setView(form)
+   .setPositiveButton("Balance & verify",(d,w)->{
+     Chem.Balance r=Chem.balance(e.getText().toString());
+     if(!r.ok){new AlertDialog.Builder(this).setTitle("Not balanced").setMessage(r.message).setPositiveButton("OK",null).show();return;}
+     new AlertDialog.Builder(this).setTitle("Balanced ✓").setMessage(r.equation+"\n\n"+r.message)
+      .setPositiveButton("Insert on board",(dd,ww)->{board.insertText(r.equation,48);setTool("select");showHome(false);})
+      .setNegativeButton("Close",null).show();})
+   .setNeutralButton("Format & insert",(d,w)->{board.insertText(Chem.formatFormula(e.getText().toString()),48);setTool("select");showHome(false);})
+   .setNegativeButton("Cancel",null).show();
+ }
+ void chemCalcDialog(){
+  String[] acts={"Molar mass & % composition","Moles from mass","Concentration","Dilution (c₁V₁ = c₂V₂)","Empirical formula",
+   "Percentage yield","Gas law PV = nRT","Titration","pH / pOH","Electrolysis (Faraday)","Limiting reactant (simple)","Equilibrium Kc (from concentrations)"};
+  new AlertDialog.Builder(this).setTitle("Chemistry calculation assistant").setItems(acts,(d,w)->chemCalcForm(w)).show();
+ }
+ void chemCalcForm(int kind){
+  String[][] specs={
+   {"Molar mass & % composition","Formula e.g. CaCO3"},
+   {"Moles from mass","Formula","Mass (g)"},
+   {"Concentration","Moles (mol)","Volume (dm³)"},
+   {"Dilution","c₁ (mol/dm³)","V₁ (cm³)","V₂ final (cm³)"},
+   {"Empirical formula","Element:% pairs e.g. C:40, H:6.7, O:53.3"},
+   {"Percentage yield","Actual yield (g)","Theoretical yield (g)"},
+   {"Gas law PV=nRT","Pressure (kPa)","Volume (dm³)","Temperature (K)"},
+   {"Titration","Known concentration (mol/dm³)","Known volume (cm³)","Unknown volume (cm³)","Mole ratio known:unknown e.g. 1:2"},
+   {"pH / pOH","[H⁺] mol/dm³"},
+   {"Electrolysis","Current (A)","Time (s)","Electrons per ion e.g. 2"},
+   {"Limiting reactant","Moles of A","Moles of B","Ratio A:B e.g. 1:2"},
+   {"Equilibrium Kc","Products [ ] e.g. 0.4^2","Reactants [ ] e.g. 0.2*0.1^3"}};
+  String[] spec=specs[kind];
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));
+  EditText[] inputs=new EditText[spec.length-1];
+  for(int i=1;i<spec.length;i++){inputs[i-1]=new EditText(this);inputs[i-1].setHint(spec[i]);inputs[i-1].setContentDescription(spec[i]);form.addView(inputs[i-1]);}
+  new AlertDialog.Builder(this).setTitle(spec[0]).setView(form)
+   .setPositiveButton("Calculate",(d,w)->{
+     String[] v=new String[inputs.length];for(int i=0;i<inputs.length;i++)v[i]=inputs[i].getText().toString().trim();
+     String result=chemCompute(kind,v);
+     new AlertDialog.Builder(this).setTitle(spec[0]).setMessage(result)
+      .setPositiveButton("Insert worked solution",(dd,ww)->{board.insertText(spec[0]+"\n"+result,38);setTool("select");showHome(false);})
+      .setNegativeButton("Close",null).show();})
+   .setNegativeButton("Cancel",null).show();
+ }
+ double num(String s){return Double.parseDouble(s.trim());}
+ String chemCompute(int kind,String[] v){
+  try{
+   switch(kind){
+    case 0:return Chem.composition(v[0]);
+    case 1:{Chem.Formula f=Chem.parseFormula(v[0]);if(f.error!=null)return f.error;
+      double mr=f.molarMass(),mass=num(v[1]);
+      return Chem.formatFormula(v[0])+"  Mr = "+Expr.fmt(Chem.round(mr,3))+" g/mol\nn = mass / Mr = "+mass+" / "+Expr.fmt(Chem.round(mr,3))+"\n  = "+Expr.fmt(Chem.round(mass/mr,5))+" mol";}
+    case 2:{double n=num(v[0]),vol=num(v[1]);if(vol==0)return "Volume cannot be zero.";
+      return "c = n / V = "+n+" / "+vol+"\n  = "+Expr.fmt(Chem.round(n/vol,5))+" mol/dm³";}
+    case 3:{double c1=num(v[0]),v1=num(v[1]),v2=num(v[2]);if(v2==0)return "Final volume cannot be zero.";
+      return "c₁V₁ = c₂V₂\nc₂ = c₁V₁/V₂ = "+c1+" × "+v1+" / "+v2+"\n  = "+Expr.fmt(Chem.round(c1*v1/v2,5))+" mol/dm³";}
+    case 4:return Chem.empirical(v[0],true);
+    case 5:{double a=num(v[0]),t=num(v[1]);if(t==0)return "Theoretical yield cannot be zero.";
+      return "% yield = actual / theoretical × 100\n= "+a+" / "+t+" × 100\n= "+Expr.fmt(Chem.round(a/t*100,2))+"%";}
+    case 6:{double p=num(v[0]),vol=num(v[1]),temp=num(v[2]);double R=8.314;
+      return "PV = nRT  (P in kPa, V in dm³, R = 8.314)\nn = PV / RT = "+p+" × "+vol+" / (8.314 × "+temp+")\n  = "+Expr.fmt(Chem.round(p*vol/(R*temp),5))+" mol";}
+    case 7:{double c=num(v[0]),vKnown=num(v[1]),vUnknown=num(v[2]);
+      String[] ratio=v[3].split(":");double rKnown=Double.parseDouble(ratio[0]),rUnknown=Double.parseDouble(ratio[1]);
+      double molesKnown=c*vKnown/1000;double molesUnknown=molesKnown*rUnknown/rKnown;
+      return "Moles known = cV = "+c+" × "+(vKnown/1000)+" = "+Expr.fmt(Chem.round(molesKnown,6))+" mol\n"
+       +"Mole ratio known:unknown = "+v[3]+"\nMoles unknown = "+Expr.fmt(Chem.round(molesUnknown,6))+" mol\n"
+       +"c unknown = n/V = "+Expr.fmt(Chem.round(molesUnknown,6))+" / "+(vUnknown/1000)+"\n  = "+Expr.fmt(Chem.round(molesUnknown/(vUnknown/1000),5))+" mol/dm³";}
+    case 8:{double h=num(v[0]);if(h<=0)return "[H⁺] must be positive.";
+      double ph=-Math.log10(h);
+      return "pH = −log[H⁺] = −log("+h+") = "+Expr.fmt(Chem.round(ph,3))+"\npOH = 14 − pH = "+Expr.fmt(Chem.round(14-ph,3))+"  (at 25 °C)";}
+    case 9:{double current=num(v[0]),time=num(v[1]),electrons=num(v[2]);
+      double charge=current*time,molesE=charge/96500;
+      return "Q = It = "+current+" × "+time+" = "+Expr.fmt(charge)+" C\n"
+       +"Moles of electrons = Q / 96,500 = "+Expr.fmt(Chem.round(molesE,6))+" mol\n"
+       +"Moles of substance (÷ "+electrons+" e⁻ per ion) = "+Expr.fmt(Chem.round(molesE/electrons,6))+" mol";}
+    case 10:{double a=num(v[0]),b=num(v[1]);String[] ratio=v[2].split(":");
+      double ra=Double.parseDouble(ratio[0]),rb=Double.parseDouble(ratio[1]);
+      double aPer=a/ra,bPer=b/rb;
+      return "Ratio A:B = "+v[2]+"\nA available per ratio unit: "+Expr.fmt(Chem.round(aPer,5))+"\nB available per ratio unit: "+Expr.fmt(Chem.round(bPer,5))
+       +"\nLimiting reactant: "+(aPer<bPer?"A (runs out first)":bPer<aPer?"B (runs out first)":"neither — exactly stoichiometric");}
+    case 11:{double products=Expr.eval(v[0],0),reactants=Expr.eval(v[1],0);
+      if(reactants==0)return "Reactant concentration product cannot be zero.";
+      return "Kc = [products] / [reactants] = "+Expr.fmt(products)+" / "+Expr.fmt(reactants)+"\n  = "+Expr.fmt(Chem.round(products/reactants,5))
+       +"\n(Enter powers for coefficients, e.g. NH3: 0.4^2 over N2×H2³: 0.2*0.1^3)";}
+   }
+  }catch(Exception e){return "Check your numbers — every box needs a value ("+e.getMessage()+").";}
+  return "";
+ }
+ void onboardingDialog(){
+  String msg="Welcome to Teaching Studio v"+VERSION_NAME+", Praise.\n\n"
+   +"1. Create a lesson: Home → New Whiteboard (title, student, subject). Everything autosaves offline.\n"
+   +"2. Write on the board with finger or Deco 640. Pen, Eraser, Colour, Undo, Redo and More are always at the bottom.\n"
+   +"3. More opens Fine/Marker/Highlight/Pencil/Brush, Lasso, Select, Pan, Laser, shapes, Size, pages and zoom. Two fingers pan and pinch-zoom.\n"
+   +"4. Tools has Maths, Physics and Chemistry toolboxes, the full 118-element periodic table, graphing + scientific calculator, searchable formulae, question bank, equation balancer and chemistry calculations.\n"
+   +"5. PDF imports textbook pages to write over; PDF studio has thumbnails, search, bookmarks and selected-page export.\n"
+   +"6. Connect the Deco 640 by USB-C OTG, then run the Deco 640 setup wizard (top bar) and check Diagnostics for real pressure/tilt/buttons.\n"
+   +"7. Live Mode: enter Live Mode, open Google Meet, Share screen in Meet, switch back and teach.\n"
+   +"8. Export PNG/JPEG/PDF, send to WhatsApp, or back up the lesson file from Export.\n\n"
+   +"No account, no subscription, works offline. Full guides are in Help.";
+  new AlertDialog.Builder(this).setTitle("Getting started").setMessage(msg)
+   .setPositiveButton("Start teaching",(d,w)->{prefs().edit().putBoolean("onboarded",true).apply();showHome(false);})
+   .setNeutralButton("Deco 640 setup",(d,w)->{prefs().edit().putBoolean("onboarded",true).apply();decoWizard();})
+   .setNegativeButton("Skip",(d,w)->prefs().edit().putBoolean("onboarded",true).apply()).show();
+ }
+ void helpDialog(){
+  String[] topics={"Getting started","Toolbar guide","Stylus (Deco 640) setup","Selection, lasso & grouping","PDF annotation guide",
+   "Recording guide","Google Meet teaching guide","Question import format","Keyboard shortcuts","Backup & recovery","Troubleshooting","Offline usage & version"};
+  new AlertDialog.Builder(this).setTitle("Help & guides (offline)").setItems(topics,(d,w)->{
+   String body;
+   switch(w){
+    case 0:body="Home → New Whiteboard creates a lesson. Lessons autosave on this phone (atomic write with a backup copy) and reopen from My Lessons. Add pages with More → Add page; duplicate, reorder, bookmark and rename pages from Pages.";break;
+    case 1:body="Bottom bar (always visible): Pen, Eraser, Colour, Undo, Redo, More.\nMore row: Lasso, Fine, Marker, Highlight, Pencil, Brush, Select, Pan, Laser, shapes/diagrams, Size, Eraser settings, Selection menu, Text, page navigation, Background, Zoom, Fit, Clear.\nTop bar: Home, New, Lessons, PDF, Slides, Image, Record, LIVE Meet, Export, Tools, Timer, Split, Formulas, Questions, Voice notes, Lesson details, Diagnostics, Settings, Deco 640 setup, PDF studio, Help.\nTwo fingers pan/pinch-zoom anywhere on the board.";break;
+    case 2:body="Plug Deco 640 into the Galaxy A07 with the USB-to-USB-C OTG adapter. Run Deco 640 setup (top bar), write a test stroke, then check Diagnostics for the real tool type, pressure, tilt, buttons and hover Android reports. Calibrate per orientation if ink is offset. Configure stylus button actions and palm rejection in Settings. If pressure stays 1.000, the driver is not exposing pressure — strokes still work at fixed width.";break;
+    case 3:body="Select tool: tap an object to move it; drag the bottom-right handle to resize, top handle to rotate. Lasso tool: draw around objects to multi-select, then Selection menu for group/ungroup, align, distribute, duplicate, lock and layer order. Grouped objects select together.";break;
+    case 4:body="PDF (top bar) imports pages as board pages you write over. PDF studio: thumbnails, text search (only if the PDF has a text layer — scanned PDFs do not), bookmarks, rotate, reorder, delete, export all or selected pages, share the original PDF. Slides: PDF/images import exactly; PPTX imports editable slide text only (layout/images not preserved — export to PDF for exact slides).";break;
+    case 5:body="Record → choose preset (Low 480p / Standard 720p / High 1080p), Start, allow Android's screen-capture prompt. Pause/Resume/Stop from Record; MP4 saves to Movies/TeachingStudio with microphone audio. Meet/Zoom internal audio is NOT captured — your microphone is. Voice notes are separate short M4A clips attached to lesson+page, with rename, speed, seek and export.";break;
+    case 6:body="1. Enter Live Mode (clean board; primary bar, page buttons and timer stay). 2. Open Google Meet and join. 3. In Meet: Share screen → Start sharing. 4. Switch back to Teaching Studio and write — students see the board. 5. Switch to Meet anytime to manage the meeting. This app does not control Meet.";break;
+    case 7:body="Question bank → Import my questions. Three formats:\n\nJSON: [{\"subject\":\"Mathematics\",\"exam\":\"WAEC-style\",\"topic\":\"Algebra\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":4,\"question\":\"...\",\"solution\":\"...\"}]\n\nCSV columns: subject,exam,topic,difficulty,type,marks,question,solution (quote fields containing commas; header row optional).\n\nText blocks separated by a blank line:\nSubject: Physics\nExam: JAMB-style\nTopic: Waves\nDifficulty: Easy\nMarks: 2\nQ: ...\nA: ...\n\nImported questions are yours to edit/delete and favourite. Built-in questions are original practice in exam style, not official past questions.";break;
+    case 8:body="Ctrl+Z undo • Ctrl+Y redo • Ctrl+S save • Ctrl+T timer • P pen • E eraser • S select • L laser • F fit • +/− zoom. Stylus buttons are configurable in Settings (where Android exposes them).";break;
+    case 9:body="Autosave writes a verified temporary file, keeps the previous save as a .bak backup, then replaces the lesson — an interrupted save cannot corrupt the last good copy, and loading falls back to the backup automatically. Export → Backup lesson file shares a portable .teachingstudio file; Import lesson backup restores it (TS1, TS2 and TS3 formats all open). Keep the app signing keystore safe: updates must use the same key to install over this app and keep lessons.";break;
+    case 10:body="• Pen/eraser not visible: they are fixed in the bottom bar; tap More for extra tools. Rotate the phone — bars respect status/navigation insets.\n• Deco not detected: reseat OTG adapter, try the other cable direction, reopen Deco 640 setup.\n• Ink offset: Diagnostics → Calibration (saved per orientation).\n• Palm marks: Settings → Palm rejection on, or Stylus-only writing.\n• PDF search finds nothing: that PDF is probably scanned images with no text layer.\n• Update will not install: allow 'install unknown apps' for Teaching Studio once; the download is SHA-256 verified before installing.";break;
+    default:body="Teaching Studio v"+VERSION_NAME+" (versionCode "+VERSION_CODE+"), package com.praise.teachingstudio. Offline-first: writing, tools, formulae, questions, PDF annotation/export, timers, voice notes and recording work without internet. Internet is only for update checks and sharing. No account, no subscription, no tracking.";
+   }
+   new AlertDialog.Builder(this).setTitle(topics[w]).setMessage(body).setPositiveButton("OK",null).show();
+  }).show();
+ }
 }

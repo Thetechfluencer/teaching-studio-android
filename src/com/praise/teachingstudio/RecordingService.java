@@ -15,7 +15,7 @@ public class RecordingService extends Service{
    Notification n=new Notification.Builder(this,"rec").setContentTitle("Teaching Studio recording").setContentText("Screen and microphone are being recorded").setSmallIcon(android.R.drawable.presence_video_online).build();
    if(Build.VERSION.SDK_INT>=29)startForeground(7,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(7,n);
    int code=intent.getIntExtra("code",0);Intent data=intent.getParcelableExtra("data");
-   int quality=intent.getIntExtra("quality",720);
+   int quality=intent.getIntExtra("quality",720);int fps=intent.getIntExtra("fps",30);int bitrate=intent.getIntExtra("bitrate",3500000);
    MediaProjectionManager mpm=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
    projection=mpm.getMediaProjection(code,data);
    projection.registerCallback(new MediaProjection.Callback(){public void onStop(){stopRec();}},null);
@@ -26,7 +26,7 @@ public class RecordingService extends Service{
    rec=new MediaRecorder();rec.setAudioSource(MediaRecorder.AudioSource.MIC);rec.setVideoSource(MediaRecorder.VideoSource.SURFACE);
    rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);rec.setOutputFile(pfd.getFileDescriptor());
    rec.setVideoSize(w,h);rec.setVideoEncoder(MediaRecorder.VideoEncoder.H264);rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-   rec.setVideoFrameRate(30);rec.setVideoEncodingBitRate(quality>=1080?6000000:quality>=720?3500000:1500000);rec.setAudioEncodingBitRate(128000);rec.setAudioSamplingRate(44100);
+   rec.setVideoFrameRate(fps);rec.setVideoEncodingBitRate(bitrate);rec.setAudioEncodingBitRate(128000);rec.setAudioSamplingRate(44100);
    rec.prepare();
    vd=projection.createVirtualDisplay("TeachingStudio",w,h,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,rec.getSurface(),null,null);
    rec.start();recording=true;paused=false;startedAt=System.currentTimeMillis();lastPath=outUri.toString();

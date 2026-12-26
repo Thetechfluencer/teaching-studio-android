@@ -1,13 +1,14 @@
-# Remaining limitations (v1.2)
-- Native Java/Android Canvas chosen over Kotlin/Compose because no Kotlin/Compose toolchain/dependencies are available offline in this environment; genuine native APK, no WebView.
-- Deco 640 pressure/tilt/shortcut keys depend on Android driver exposure; Diagnostics reports actual values, calibration provided.
-- PDF: pages rendered for annotation + annotated PDF export; PDF text search/highlight-by-text not in v1.0.
-- PPTX: slide text import only (layout/images not preserved); use PDF slides for exact appearance.
-- Recording: screen + microphone; other apps' protected/Meet internal audio not captured. Pause/resume via MediaRecorder where device supports it.
-- Selection is tap-select + drag/resize/rotate/duplicate/lock/layer; lasso multi-select not in v1.0.
-- Image crop/flip/border/caption not in v1.0; insert/move/resize/rotate/duplicate/lock/annotate work.
-- Auto-update needs internet and Android may ask to allow "install unknown apps" for Teaching Studio once; update APK is fetched from this GitHub repo (base64) and installed over the old version, lessons kept.
-- Split screen reference page is view-only while teaching on the left; use Swap to teach on it.
-- Voice notes are audio only (m4a, offline); full screen+mic lesson video is the Record feature.
-- XP-Pen button shortcuts work only if Android/driver exposes stylus buttons; Diagnostics shows actual button state.
-- Question bank/formula library are built-in originals; they insert as editable board text.
+# Remaining limitations (v2.0) — honest list
+- Native Java/Android Canvas (no Kotlin/Compose/WebView, no external libraries): genuine native APK, ≈144 KB, offline-first.
+- Deco 640 pressure/tilt/buttons/hover depend on what the Samsung Android HID driver exposes. The app reports real values in Diagnostics, applies pressure curves only to real pressure, supports configurable button actions and per-orientation calibration, and never simulates hardware readings. Physical Galaxy A07 + Deco 640 testing is still Praise's final proof — not claimed as passed.
+- Palm rejection is stylus-priority based on Android tool type (finger ignored while stylus is down / just lifted, optional stylus-only writing). If the driver reports the pen as a finger, palm rejection cannot distinguish it; Diagnostics shows the reported tool type.
+- Handwriting-to-text / maths handwriting recognition is NOT included: reliable offline recognition needs a large model that would break the small-APK/offline goals. Deferred as a future optional module. Optional shape recognition (line/circle/rectangle/triangle/parabola) is included with accept/reject.
+- Recording captures screen + microphone via MediaProjection. Google Meet / Zoom internal audio is NOT captured (Android does not guarantee it); student voices are only picked up via the phone speaker near the mic. Record inside Meet for meeting audio.
+- PPTX import extracts editable slide text only; layout/images are not preserved. Export slides to PDF for exact appearance. Full-fidelity PPTX rendering would need a large external library.
+- PDF pages are rendered as images for annotation; annotated export is therefore raster-based. PDF text search works only where the PDF contains an extractable text layer (born-digital PDFs); scanned PDFs have none and search will honestly find nothing. Original imported PDF can be shared unchanged.
+- Split screen reference page is view-only while teaching on the left (adjustable width/zoom, swap to teach on it). True simultaneous dual-board writing is not implemented.
+- Shape recognition is heuristic; it only suggests, never auto-converts, and can be turned off.
+- Periodic table data is conventional reference data (relative atomic masses; bracketed mass numbers for synthetic elements). Oxidation states listed are common ones, not exhaustive.
+- Built-in questions are original practice in WAEC/NECO/JAMB/IGCSE/GCSE/A-Level style, not official past questions. Imported questions keep the attribution you give them.
+- Auto-update needs internet and Android may ask to allow "install unknown apps" for Teaching Studio once. Downloads are SHA-256 verified before the installer opens.
+- Android/PC interchange: Android exports portable TS3 lesson backups; the Windows PC version still uses its own lesson handling. A common documented schema (TS3, docs/TS3-FORMAT.md) is the interchange basis; PC-side TS3 import is future work and PC features were not changed in this release.
