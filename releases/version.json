@@ -1,0 +1,7 @@
+{
+  "versionCode": 3,
+  "versionName": "1.2",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v1.2.apk.b64",
+  "sha256": "c2dc5f313125a7348a070364b7c4a74249d7a0457678f96de1fb670e86d42a4a",
+  "notes": "Timer, split screen, formula library, question bank, voice notes, PDF to WhatsApp, XP-Pen shortcuts, auto-update."
+}

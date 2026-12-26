@@ -1,4 +1,4 @@
-# Remaining limitations v1.0
+# Remaining limitations (v1.2)
 - Native Java/Android Canvas chosen over Kotlin/Compose because no Kotlin/Compose toolchain/dependencies are available offline in this environment; genuine native APK, no WebView.
 - Deco 640 pressure/tilt/shortcut keys depend on Android driver exposure; Diagnostics reports actual values, calibration provided.
 - PDF: pages rendered for annotation + annotated PDF export; PDF text search/highlight-by-text not in v1.0.
@@ -6,3 +6,8 @@
 - Recording: screen + microphone; other apps' protected/Meet internal audio not captured. Pause/resume via MediaRecorder where device supports it.
 - Selection is tap-select + drag/resize/rotate/duplicate/lock/layer; lasso multi-select not in v1.0.
 - Image crop/flip/border/caption not in v1.0; insert/move/resize/rotate/duplicate/lock/annotate work.
+- Auto-update needs internet and Android may ask to allow "install unknown apps" for Teaching Studio once; update APK is fetched from this GitHub repo (base64) and installed over the old version, lessons kept.
+- Split screen reference page is view-only while teaching on the left; use Swap to teach on it.
+- Voice notes are audio only (m4a, offline); full screen+mic lesson video is the Record feature.
+- XP-Pen button shortcuts work only if Android/driver exposes stylus buttons; Diagnostics shows actual button state.
+- Question bank/formula library are built-in originals; they insert as editable board text.

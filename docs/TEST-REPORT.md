@@ -13,3 +13,10 @@ Fix for Praise screenshot: top toolbar overlapped status bar, bottom toolbar ove
 - Layout math checked 360x800dp portrait (primary slot ~54dp, board ~536dp after insets), 800x360dp landscape (secondary auto-hidden, board ~148dp+), 320dp small portrait; portrait/landscape proportion mocks visually inspected, no overlap/clipping.
 - Build: javac/d8/zipalign/apksigner verify v2+v3 true; badging com.praise.teachingstudio versionCode 2 versionName 1.1; signer certificate SHA-256 identical to v1.0 (installs over v1.0, lessons kept).
 - Not performed: no emulator/physical device here; Galaxy A07 install/open + Deco 640 stroke remains Praise phone check, final proof.
+
+# Test report v1.2 (26 Dec 2026)
+- javac compile against Android 35, d8, zipalign, apksigner verify v2+v3 true; badging com.praise.teachingstudio versionCode 3 versionName 1.2, minSdk 26, targetSdk 35.
+- Signer certificate SHA-256 identical to v1.1/v1.0 (installs over, lessons kept).
+- releases/Teaching-Studio-Android-v1.2.apk.b64 decodes to APK with SHA-256 matching releases/SHA256SUMS and version.json.
+- Lesson format TS2 (adds student) still parses TS1 lessons from v1.0/v1.1.
+- Not performed (no physical device here): Galaxy A07 install/open, Deco 640 stroke/buttons, timer sound/vibration, voice note record/play, WhatsApp send, Meet share, recording playback, auto-update install prompt. Praise phone check is final proof.
