@@ -1,0 +1,7 @@
+build/
+*.keystore
+*.jks
+.env
+.env.*
+*secret*
+res/mipmap-xxxhdpi/ic_launcher.png

@@ -1,0 +1,6 @@
+# Hardware compatibility report
+- XP-Pen Deco 640 (IT640): manufacturer lists Android 10.0 or later, USB-C, 16 cm × 9 cm active area, P01 stylus, 16,384 pressure levels, 60° tilt, 5080 LPI, ≥220 RPS, 5V/1A, USB-to-USB-C adapter in box. Source: https://www.xp-pen.com/store/buy/deco-640.html?variant=49543634302D5050
+- Samsung Galaxy A07: Android 15/One UI class device, USB-C with USB OTG listed in specifications. Source: https://findaphone.ng/pcm/phones/samsung-galaxy-a07-4g?ram=4&color=Other
+- Conclusion: connection is manufacturer-supported in principle. Actual pressure/tilt/button exposure depends on Samsung/Android HID driver and must be verified on Praise's phone via in-app Diagnostics. App distinguishes finger/stylus/eraser when Android reports tool type, applies pressure to stroke width when exposed, shows tilt/buttons, and remains fully usable by finger if tablet disconnects.
+- Power: phone supplies USB power to tablet; expect extra battery drain. A powered USB-C OTG hub with pass-through charging may help, but simultaneous charging + OTG data is phone/hub dependent and not guaranteed.
+- NOT yet tested on physical Galaxy A07 + Deco 640 in this environment. Praise phone test is final proof.
