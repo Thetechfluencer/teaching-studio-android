@@ -7,7 +7,7 @@ import java.util.*;
 // OBJ line:  OBJ type color width alpha x y w h rot textSize locked shape(b64) text(b64) path(b64) ptCount
 //            groupId flipX flipY border caption(b64) cropL cropT cropR cropB extra(b64)
 // Unknown trailing tokens are ignored, so future optional fields stay safe.
-class Pt{float x,y,p;Pt(float x,float y,float p){this.x=x;this.y=y;this.p=p;}Pt copy(){return new Pt(x,y,p);}}
+class Pt{float x,y,p,t;Pt(float x,float y,float p){this(x,y,p,0);}Pt(float x,float y,float p,float t){this.x=x;this.y=y;this.p=p;this.t=t;}Pt copy(){return new Pt(x,y,p,t);}}
 class Obj{
  static final int STROKE=0,SHAPE=1,TEXT=2,IMAGE=3,GRAPH=4;
  int type;String shape="",text="",path="",caption="",extra="";int color=Color.BLACK;float width=5,alpha=1,x,y,w=300,h=160,rot=0,textSize=42;boolean locked=false;
@@ -33,7 +33,7 @@ class Lesson{
   for(Page p:pages){s.append("PAGE ").append(p.bg).append(" ").append(p.bgColor).append(" ").append(p.objs.size()).append(" ").append(enc(p.name)).append(" ").append(p.bookmark?1:0).append(" ").append(p.rotation).append("\n");
    for(Obj o:p.objs){s.append("OBJ ").append(o.type).append(" ").append(o.color).append(" ").append(o.width).append(" ").append(o.alpha).append(" ").append(o.x).append(" ").append(o.y).append(" ").append(o.w).append(" ").append(o.h).append(" ").append(o.rot).append(" ").append(o.textSize).append(" ").append(o.locked?1:0).append(" ").append(enc(o.shape)).append(" ").append(enc(o.text)).append(" ").append(enc(o.path)).append(" ").append(o.pts.size())
     .append(" ").append(o.group).append(" ").append(o.flipX?1:0).append(" ").append(o.flipY?1:0).append(" ").append(o.border?1:0).append(" ").append(enc(o.caption)).append(" ").append(o.cropL).append(" ").append(o.cropT).append(" ").append(o.cropR).append(" ").append(o.cropB).append(" ").append(enc(o.extra)).append("\n");
-    for(Pt pt:o.pts)s.append(pt.x).append(",").append(pt.y).append(",").append(pt.p).append(";");
+    for(Pt pt:o.pts)s.append(pt.x).append(",").append(pt.y).append(",").append(pt.p).append(",").append(pt.t).append(";");
     s.append("\n");}}
   return s.toString();
  }
@@ -55,7 +55,7 @@ class Lesson{
      if(a.length>16)o.group=Integer.parseInt(a[16]);if(a.length>17)o.flipX=a[17].equals("1");if(a.length>18)o.flipY=a[18].equals("1");if(a.length>19)o.border=a[19].equals("1");if(a.length>20)o.caption=dec(a[20]);
      if(a.length>24){o.cropL=Float.parseFloat(a[21]);o.cropT=Float.parseFloat(a[22]);o.cropR=Float.parseFloat(a[23]);o.cropB=Float.parseFloat(a[24]);}
      if(a.length>25)o.extra=dec(a[25]);
-     String pl=i<lines.length?lines[i++]:"";if(!pl.isEmpty())for(String q:pl.split(";")){if(q.isEmpty())continue;String[] v=q.split(",");o.pts.add(new Pt(Float.parseFloat(v[0]),Float.parseFloat(v[1]),v.length>2?Float.parseFloat(v[2]):1));}
+     String pl=i<lines.length?lines[i++]:"";if(!pl.isEmpty())for(String q:pl.split(";")){if(q.isEmpty())continue;String[] v=q.split(",");o.pts.add(new Pt(Float.parseFloat(v[0]),Float.parseFloat(v[1]),v.length>2?Float.parseFloat(v[2]):1,v.length>3?Float.parseFloat(v[3]):0));}
      p.objs.add(o);}
     l.pages.add(p);}
    if(l.pages.isEmpty())l.pages.add(new Page());l.current=Math.max(0,Math.min(l.current,l.pages.size()-1));return l;

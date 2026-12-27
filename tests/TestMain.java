@@ -144,6 +144,19 @@ public class TestMain{
   check("exit ticket",StudioTools.exitTicket("Maths","Algebra").contains("Confidence"));
   check("lesson summary",StudioTools.lessonSummary("Ada","Physics","Waves","","Q1-5").contains("Ada studied Waves"));
 
+  // v2.3 Deco ink math + tilt persistence
+  check("pressure soft > natural light",StudioTools.pressureShape(0.25,"soft",1)>StudioTools.pressureShape(0.25,"natural",1));
+  check("pressure firm < natural light",StudioTools.pressureShape(0.25,"firm",1)<StudioTools.pressureShape(0.25,"natural",1));
+  check("tilt upright factor 1",StudioTools.tiltFactor(0,true)==1);
+  check("tilt 60 broader",StudioTools.tiltFactor(Math.toRadians(60),true)>1.5);
+  check("tilt off factor 1",StudioTools.tiltFactor(Math.toRadians(60),false)==1);
+  double[] pred=StudioTools.predictedPoint(0,0,10,0,18);
+  check("prediction capped ahead",pred[0]>10&&pred[0]<=28&&pred[1]==0);
+  check("input verdict missing",StudioTools.inputVerdict(true,false,true,false,false).contains("not seen yet"));
+  Lesson tiltLesson=new Lesson();Obj ts=new Obj(Obj.STROKE);ts.pts.add(new Pt(1,2,0.5f,0.7f));tiltLesson.pages.get(0).objs.add(ts);
+  Lesson tiltBack=Lesson.parse(tiltLesson.serialize());
+  check("tilt serialize roundtrip",tiltBack!=null&&Math.abs(tiltBack.pages.get(0).objs.get(0).pts.get(0).t-0.7f)<0.001);
+
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

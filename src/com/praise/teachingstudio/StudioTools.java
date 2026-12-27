@@ -82,6 +82,34 @@ class StudioTools{
   keyPoints=clean(keyPoints,"We practised the key method and checked common exam traps.");homework=clean(homework,"Complete the practice questions from today's lesson.");
   return "Hello, this is Praise from Next-Gen Scholars Academy.\n\n"+student+" studied "+topic+" in "+subject+" today.\n\nKey points: "+keyPoints+"\n\nHomework: "+homework+"\n\nPlease send a clear photo of the completed work before our next lesson.";
  }
+ static double pressureShape(double pressure,String curve,double exponent){
+  double v=Math.max(0,Math.min(1.4,pressure));
+  if("soft".equals(curve))return Math.sqrt(v);
+  if("firm".equals(curve))return v*v;
+  if("custom".equals(curve))return Math.pow(v,Math.max(0.3,Math.min(2.5,exponent)));
+  return v;
+ }
+ static double tiltFactor(double tiltRadians,boolean enabled){
+  if(!enabled)return 1;
+  double deg=Math.min(60,Math.abs(Math.toDegrees(tiltRadians)));
+  return 1+0.55*(deg/60.0); // upright precise; tilted broader like pencil shading
+ }
+ static double[] predictedPoint(double x1,double y1,double x2,double y2,double maxStep){
+  double dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
+  if(len<0.001||maxStep<=0)return new double[]{x2,y2};
+  double step=Math.min(maxStep,len*0.55);
+  return new double[]{x2+dx/len*step,y2+dy/len*step};
+ }
+ static String inputVerdict(boolean stylusSeen,boolean pressureVaries,boolean tiltSeen,boolean hoverSeen,boolean buttonSeen){
+  if(!stylusSeen)return "No stylus event yet: connect Deco 640 by USB-C OTG and write a test stroke.";
+  java.util.ArrayList<String> ok=new java.util.ArrayList<>(),missing=new java.util.ArrayList<>();
+  ok.add("stylus");
+  (pressureVaries?ok:missing).add("variable pressure");
+  (tiltSeen?ok:missing).add("tilt");
+  (hoverSeen?ok:missing).add("hover");
+  (buttonSeen?ok:missing).add("stylus buttons");
+  return "Android exposes: "+String.join(", ",ok)+(missing.isEmpty()?".":"; not seen yet: "+String.join(", ",missing)+".");
+ }
  static String safeFileName(String title,String suffix){
   String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");

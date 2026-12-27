@@ -13,6 +13,11 @@ class BoardView extends View{
  // v2.0 ink / input settings
  String eraserMode="stroke";float eraserSize=36;String pressureCurve="natural";float pressureExp=1.0f;int smoothing=1;
  boolean palmReject=true,stylusOnly=false,recognizeShapes=false,highContrast=false;
+ boolean tiltOn=true,predictionOn=true;String decoProfile="best";
+ // Live Deco/input quality evidence (real Android events only; never simulated)
+ long inputSamples=0,historicalSamples=0,hoverSamples=0,buttonEvents=0,eraserEvents=0,fingerRejected=0;
+ float pressureMin=99,pressureMax=0,tiltMax=0;boolean stylusSeen=false,hoverSeen=false,buttonSeen=false,eraserSeen=false;
+ long firstSampleAt=0,lastSampleAt=0,latencyTotalMs=0,latencySamples=0,latencyMaxMs=0;String lastDevice="";
  float splitFrac=0.60f,splitZoom=1f;
  LinkedHashSet<Obj> selection=new LinkedHashSet<>();
  ArrayList<Pt> lasso=null;float hoverX=-1,hoverY=-1;long lastStylusAt=0;boolean stylusDown=false;
@@ -32,17 +37,36 @@ class BoardView extends View{
  void addObj(Obj o){pushUndo();page().objs.add(o);selected=o;selection.clear();selection.add(o);invalidate();fire();}
  void insertText(String t,float size){Obj o=new Obj(Obj.TEXT);o.text=t;o.color=color;o.textSize=size;String[] lines=t.split("\n",-1);int longest=1;for(String line:lines)longest=Math.max(longest,line.length());o.w=Math.max(320,Math.min(980,longest*size*0.62f));o.h=Math.max(size*1.6f,lines.length*size*1.35f);o.x=wx(getWidth()/2f)-o.w/2;o.y=wy(getHeight()/2f)-o.h/2;addObj(o);}
  void insertGraph(String expr){Obj o=new Obj(Obj.GRAPH);o.text=expr;o.color=color;o.x=wx(getWidth()/2f)-320;o.y=wy(getHeight()/2f)-240;o.w=640;o.h=480;addObj(o);}
- float pressureWidth(float base,float p){
-  if(!pressureOn||pressureCurve.equals("off"))return base;
-  double v=Math.max(0,Math.min(1.4,p));
-  double shaped;
-  switch(pressureCurve){
-   case "soft":shaped=Math.sqrt(v);break;
-   case "firm":shaped=v*v;break;
-   case "custom":shaped=Math.pow(v,pressureExp);break;
-   default:shaped=v;
+ float pressureWidth(float base,float p){return pressureWidth(base,p,0);}
+ float pressureWidth(float base,float p,float tilt){
+  double shaped=(!pressureOn||pressureCurve.equals("off"))?0.72:StudioTools.pressureShape(p,pressureCurve,pressureExp);
+  return Math.max(1f,(float)(base*(0.35+0.9*Math.min(1.4,shaped))*StudioTools.tiltFactor(tilt,tiltOn)));
+ }
+ void recordInput(MotionEvent e,int toolType,float pressure,float tilt,boolean hover){
+  long now=android.os.SystemClock.uptimeMillis();
+  if(firstSampleAt==0)firstSampleAt=now;lastSampleAt=now;inputSamples++;
+  if(hover){hoverSamples++;hoverSeen=true;}
+  if(toolType==MotionEvent.TOOL_TYPE_STYLUS||toolType==MotionEvent.TOOL_TYPE_ERASER){
+   stylusSeen=true;pressureMin=Math.min(pressureMin,pressure);pressureMax=Math.max(pressureMax,pressure);
+   tiltMax=Math.max(tiltMax,Math.abs(tilt));
+   if(toolType==MotionEvent.TOOL_TYPE_ERASER){eraserSeen=true;eraserEvents++;}
+   long latency=Math.max(0,now-e.getEventTime());latencyTotalMs+=latency;latencySamples++;latencyMaxMs=Math.max(latencyMaxMs,latency);
   }
-  return Math.max(1f,(float)(base*(0.35+0.9*Math.min(1.4,shaped))));
+  if(e.getButtonState()!=0){buttonSeen=true;buttonEvents++;}
+  InputDevice d=e.getDevice();if(d!=null)lastDevice=d.getName()+" vendor="+d.getVendorId()+" product="+d.getProductId();
+ }
+ String inputQualityReport(){
+  double secs=firstSampleAt==0?0:Math.max(0.001,(lastSampleAt-firstSampleAt)/1000.0);
+  double rate=secs>0?inputSamples/secs:0;
+  boolean pressureVaries=stylusSeen&&pressureMax-pressureMin>0.03f;
+  return "Deco profile: "+decoProfile+"  Tilt ink: "+(tiltOn?"on":"off")+"  Low-latency prediction: "+(predictionOn?"on":"off")
+   +"\n"+StudioTools.inputVerdict(stylusSeen,pressureVaries,tiltMax>0.02f,hoverSeen,buttonSeen)
+   +"\nSamples: "+inputSamples+" ("+historicalSamples+" historical/coalesced)  Approx event rate: "+String.format(Locale.US,"%.0f",rate)+"/s"
+   +"\nPressure seen: "+(stylusSeen?String.format(Locale.US,"%.3f .. %.3f",pressureMin,pressureMax):"none")
+   +"  Max tilt: "+String.format(Locale.US,"%.1f°",Math.toDegrees(tiltMax))
+   +"\nHover samples: "+hoverSamples+"  Button events: "+buttonEvents+"  Eraser-end events: "+eraserEvents+"  Palm/finger rejected: "+fingerRejected
+   +"\nEvent delivery latency (Android event time to app): avg "+(latencySamples==0?"n/a":String.format(Locale.US,"%.1f ms",(double)latencyTotalMs/latencySamples))+", max "+latencyMaxMs+" ms. This is not total pen-to-pixel latency."
+   +(lastDevice.isEmpty()?"":"\nLast device: "+lastDevice);
  }
  protected void onDraw(Canvas c){
   super.onDraw(c);Page p=page();c.drawColor(p.bgColor);
@@ -51,7 +75,11 @@ class BoardView extends View{
   drawBg(c,p);
   float vl=wx(-60),vt=wy(-60),vr=wx(getWidth()+60),vb=wy(getHeight()+60);
   for(Obj o:p.objs){RectF b=o.bounds();if(b.right<vl||b.left>vr||b.bottom<vt||b.top>vb)continue;drawObj(c,o);}
-  if(current!=null)drawObj(c,current);
+  if(current!=null){drawObj(c,current);
+   if(predictionOn&&current.type==Obj.STROKE&&current.pts.size()>=2){Pt a=current.pts.get(current.pts.size()-2),b=current.pts.get(current.pts.size()-1);
+    double[] q=StudioTools.predictedPoint(a.x,a.y,b.x,b.y,18/scale);
+    paint.setStyle(Paint.Style.STROKE);paint.setColor(current.color);paint.setAlpha(110);paint.setStrokeCap(Paint.Cap.ROUND);
+    paint.setStrokeWidth(pressureWidth(current.width,b.p,b.t));c.drawLine(b.x,b.y,(float)q[0],(float)q[1],paint);paint.setAlpha(255);}}
   // selection outlines
   for(Obj o:selection)drawSelection(c,o,o==selected);
   if(selected!=null&&!selection.contains(selected))drawSelection(c,selected,true);
@@ -59,7 +87,9 @@ class BoardView extends View{
    Path path=new Path();path.moveTo(lasso.get(0).x,lasso.get(0).y);for(Pt q:lasso)path.lineTo(q.x,q.y);path.close();c.drawPath(path,paint);}
   if(!laser.isEmpty()&&System.currentTimeMillis()-laserAt<2500){paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.RED);paint.setStrokeWidth(6);paint.setAlpha(220);paint.setStrokeCap(Paint.Cap.ROUND);for(int i=1;i<laser.size();i++)c.drawLine(laser.get(i-1).x,laser.get(i-1).y,laser.get(i).x,laser.get(i).y,paint);if(!laser.isEmpty()){paint.setStyle(Paint.Style.FILL);Pt q=laser.get(laser.size()-1);c.drawCircle(q.x,q.y,10,paint);}postInvalidateDelayed(400);}
   c.restore();
-  if(hoverX>=0){paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.rgb(0,150,136));paint.setStrokeWidth(2);paint.setAlpha(200);c.drawCircle(hoverX,hoverY,14,paint);c.drawCircle(hoverX,hoverY,2,paint);}
+  if(hoverX>=0){paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.rgb(0,150,136));paint.setStrokeWidth(2);paint.setAlpha(210);
+   c.drawCircle(hoverX,hoverY,15,paint);c.drawLine(hoverX-22,hoverY,hoverX-7,hoverY,paint);c.drawLine(hoverX+7,hoverY,hoverX+22,hoverY,paint);
+   c.drawLine(hoverX,hoverY-22,hoverX,hoverY-7,paint);c.drawLine(hoverX,hoverY+7,hoverX,hoverY+22,paint);paint.setStyle(Paint.Style.FILL);c.drawCircle(hoverX,hoverY,2,paint);}
   if(split&&lesson.pages.size()>1)drawSplit(c);
  }
  void drawSelection(Canvas c,Obj o,boolean primary){
@@ -114,10 +144,10 @@ class BoardView extends View{
  }
  void drawStroke(Canvas c,Obj o){
   paint.setStyle(Paint.Style.STROKE);
-  if(o.pts.size()==1){paint.setStyle(Paint.Style.FILL);c.drawCircle(o.pts.get(0).x,o.pts.get(0).y,pressureWidth(o.width,o.pts.get(0).p)/2,paint);return;}
+  if(o.pts.size()==1){paint.setStyle(Paint.Style.FILL);c.drawCircle(o.pts.get(0).x,o.pts.get(0).y,pressureWidth(o.width,o.pts.get(0).p,o.pts.get(0).t)/2,paint);return;}
   if(smoothing==0||o.pts.size()<3){
    for(int i=1;i<o.pts.size();i++){Pt a=o.pts.get(i-1),b=o.pts.get(i);
-    paint.setStrokeWidth(pressureWidth(o.width,(a.p+b.p)/2));c.drawLine(a.x,a.y,b.x,b.y,paint);}
+    paint.setStrokeWidth(pressureWidth(o.width,(a.p+b.p)/2,(a.t+b.t)/2));c.drawLine(a.x,a.y,b.x,b.y,paint);}
    return;
   }
   // Quadratic midpoint smoothing: curve passes through midpoints, control points are raw samples.
@@ -125,12 +155,12 @@ class BoardView extends View{
   ArrayList<Pt> pts=o.pts;
   if(smoothing>=2&&pts.size()>4){ArrayList<Pt> sm=new ArrayList<>();sm.add(pts.get(0));
    for(int i=1;i<pts.size()-1;i++){Pt a=pts.get(i-1),b=pts.get(i),d=pts.get(i+1);
-    sm.add(new Pt((a.x+2*b.x+d.x)/4,(a.y+2*b.y+d.y)/4,(a.p+2*b.p+d.p)/4));}
+    sm.add(new Pt((a.x+2*b.x+d.x)/4,(a.y+2*b.y+d.y)/4,(a.p+2*b.p+d.p)/4,(a.t+2*b.t+d.t)/4));}
    sm.add(pts.get(pts.size()-1));pts=sm;}
   for(int i=1;i<pts.size();i++){
    Pt prev=pts.get(i-1),cur=pts.get(i);
    float mx1=(prev.x+cur.x)/2,my1=(prev.y+cur.y)/2;
-   paint.setStrokeWidth(pressureWidth(o.width,(prev.p+cur.p)/2));
+   paint.setStrokeWidth(pressureWidth(o.width,(prev.p+cur.p)/2,(prev.t+cur.t)/2));
    if(i==1){c.drawLine(prev.x,prev.y,mx1,my1,paint);}
    else{Pt pp=pts.get(i-2);float mx0=(pp.x+prev.x)/2,my0=(pp.y+prev.y)/2;
     Path path=new Path();path.moveTo(mx0,my0);path.quadTo(prev.x,prev.y,mx1,my1);c.drawPath(path,paint);}
@@ -275,10 +305,12 @@ class BoardView extends View{
   paint.setTextSize(28);c.drawText("x",o.x+o.w-26,cy-10,paint);c.drawText("y",cx+10,o.y+30,paint);
  }
  public boolean onHoverEvent(MotionEvent e){
-  if(e.getToolType(0)==MotionEvent.TOOL_TYPE_STYLUS){
+  if(e.getToolType(0)==MotionEvent.TOOL_TYPE_STYLUS||e.getToolType(0)==MotionEvent.TOOL_TYPE_ERASER){
+   float ht=0;try{ht=e.getAxisValue(MotionEvent.AXIS_TILT);}catch(Exception ex){}
+   recordInput(e,e.getToolType(0),e.getPressure(0),ht,true);
    if(e.getActionMasked()==MotionEvent.ACTION_HOVER_EXIT){hoverX=-1;}
    else{hoverX=e.getX()*calibX+calibOffX;hoverY=e.getY()*calibY+calibOffY;
-    lastInput="hover stylus x="+Math.round(e.getX())+" y="+Math.round(e.getY())+" pressure="+String.format(Locale.US,"%.3f",e.getPressure(0));}
+    lastInput="hover stylus tilt="+String.format(Locale.US,"%.3f",ht)+" x="+Math.round(e.getX())+" y="+Math.round(e.getY())+" pressure="+String.format(Locale.US,"%.3f",e.getPressure(0));}
    invalidate();return true;
   }
   return super.onHoverEvent(e);
@@ -290,6 +322,10 @@ class BoardView extends View{
    case "redo":redo();shortcutNote="Stylus button: redo";break;
    case "laser":tool="laser";shortcutNote="Stylus button: laser";break;
    case "select":tool="select";shortcutNote="Stylus button: select";break;
+   case "pen":tool="pen";shortcutNote="Stylus button: pen";break;
+   case "next-page":if(lesson.current<lesson.pages.size()-1){lesson.current++;invalidate();fire();}shortcutNote="Stylus button: next page";break;
+   case "prev-page":if(lesson.current>0){lesson.current--;invalidate();fire();}shortcutNote="Stylus button: previous page";break;
+   case "fit":fit();shortcutNote="Stylus button: fit page";break;
    default:return;
   }
   if(listener!=null)listener.status(shortcutNote);
@@ -298,6 +334,8 @@ class BoardView extends View{
   int action=e.getActionMasked();
   int toolType=e.getToolType(0);float pressure=e.getPressure(0);
   float tilt=0,orientation=0;try{tilt=e.getAxisValue(MotionEvent.AXIS_TILT);orientation=e.getAxisValue(MotionEvent.AXIS_ORIENTATION);}catch(Exception ex){}
+  recordInput(e,toolType,pressure,tilt,false);
+  if(toolType==MotionEvent.TOOL_TYPE_STYLUS||toolType==MotionEvent.TOOL_TYPE_ERASER){try{requestUnbufferedDispatch(e);}catch(Exception ex){}}
   InputDevice dev=e.getDevice();
   lastInput="tool="+(toolType==MotionEvent.TOOL_TYPE_STYLUS?"stylus":toolType==MotionEvent.TOOL_TYPE_ERASER?"eraser":toolType==MotionEvent.TOOL_TYPE_FINGER?"finger":"other")+" pressure="+String.format(Locale.US,"%.3f",pressure)+" tilt="+String.format(Locale.US,"%.3f",tilt)+" orientation="+String.format(Locale.US,"%.2f",orientation)+" buttons="+e.getButtonState()+" source="+e.getSource()+" device="+(dev==null?"?":dev.getName());
   if(listener!=null&&action==MotionEvent.ACTION_DOWN)listener.status(lastInput);
@@ -311,8 +349,10 @@ class BoardView extends View{
   if(stylus){lastStylusAt=System.currentTimeMillis();if(action==MotionEvent.ACTION_DOWN)stylusDown=true;if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)stylusDown=false;}
   // Palm rejection: while stylus is down (or just lifted), ignore finger drawing.
   if(!stylus&&toolType==MotionEvent.TOOL_TYPE_FINGER){
-   if(stylusOnly&&e.getPointerCount()<2)return true;
-   if(palmReject&&(stylusDown||System.currentTimeMillis()-lastStylusAt<800)&&e.getPointerCount()<2)return true;
+   float touchSize=0,major=0;try{touchSize=e.getSize(0);major=e.getTouchMajor(0);}catch(Exception ex){}
+   boolean largeContact=touchSize>0.22f||major>90;
+   if(stylusOnly&&e.getPointerCount()<2){fingerRejected++;return true;}
+   if(palmReject&&e.getPointerCount()<2&&(stylusDown||hoverSeen&&System.currentTimeMillis()-lastStylusAt<2500||System.currentTimeMillis()-lastStylusAt<1200||largeContact&&stylusSeen)){fingerRejected++;return true;}
   }
   float sx=e.getX(),sy=e.getY();
   if(split&&sx>getWidth()*splitFrac&&e.getPointerCount()<2)return true;
@@ -329,7 +369,7 @@ class BoardView extends View{
   boolean erasing=tool.equals("eraser")||toolType==MotionEvent.TOOL_TYPE_ERASER;
   if(action==MotionEvent.ACTION_DOWN){
    startWX=x;startWY=y;lastX=sx;lastY=sy;dragMode=0;
-   if(tool.equals("lasso")){lasso=new ArrayList<>();lasso.add(new Pt(x,y,pressure));}
+   if(tool.equals("lasso")){lasso=new ArrayList<>();lasso.add(new Pt(x,y,pressure,tilt));}
    else if(tool.equals("select")){
     dragMode=handleAt(x,y);
     if(dragMode==0){
@@ -342,11 +382,11 @@ class BoardView extends View{
     invalidate();
    }
    else if(erasing){pushUndo();eraseAt(x,y);}
-   else if(tool.equals("laser")){laser.clear();laser.add(new Pt(x,y,pressure));laserAt=System.currentTimeMillis();invalidate();}
+   else if(tool.equals("laser")){laser.clear();laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
    else if(isShapeTool()){pushUndo();current=new Obj(Obj.SHAPE);current.shape=tool;current.color=color;current.width=strokeWidth;current.alpha=alpha;current.x=x;current.y=y;current.w=1;current.h=1;}
-   else{pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;current.pts.add(new Pt(x,y,pressure));}
+   else{pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;current.pts.add(new Pt(x,y,pressure,tilt));}
   }else if(action==MotionEvent.ACTION_MOVE){
-   if(tool.equals("lasso")&&lasso!=null){lasso.add(new Pt(x,y,pressure));invalidate();}
+   if(tool.equals("lasso")&&lasso!=null){lasso.add(new Pt(x,y,pressure,tilt));invalidate();}
    else if(tool.equals("select")&&selected!=null&&!selected.locked){
     if(dragMode==1)resizeSelection(x,y);
     else if(dragMode==2){RectF b=selected.bounds();selected.rot=(float)Math.toDegrees(Math.atan2(y-b.centerY(),x-b.centerX()))+90;}
@@ -354,10 +394,13 @@ class BoardView extends View{
     invalidate();
    }
    else if(erasing)eraseAt(x,y);
-   else if(tool.equals("laser")){laser.add(new Pt(x,y,pressure));laserAt=System.currentTimeMillis();invalidate();}
+   else if(tool.equals("laser")){laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
    else if(current!=null&&current.type==Obj.SHAPE){current.w=x-current.x;current.h=y-current.y;invalidate();}
-   else if(current!=null){float minD=1.6f/scale;for(int i=0;i<e.getHistorySize();i++){float hx=wx(e.getHistoricalX(i)),hy=wy(e.getHistoricalY(i));Pt lp=current.pts.get(current.pts.size()-1);if(Math.hypot(hx-lp.x,hy-lp.y)>=minD)current.pts.add(new Pt(hx,hy,e.getHistoricalPressure(i)));}
-   Pt lp2=current.pts.get(current.pts.size()-1);if(Math.hypot(x-lp2.x,y-lp2.y)>=minD)current.pts.add(new Pt(x,y,pressure));invalidate();}
+   else if(current!=null){float minD=1.2f/scale;for(int i=0;i<e.getHistorySize();i++){historicalSamples++;
+     float hsx=e.getHistoricalX(i),hsy=e.getHistoricalY(i);if(stylus){hsx=hsx*calibX+calibOffX;hsy=hsy*calibY+calibOffY;}
+     float hx=wx(hsx),hy=wy(hsy),ht=tilt;try{ht=e.getHistoricalAxisValue(MotionEvent.AXIS_TILT,i);}catch(Exception ex){}
+     Pt lp=current.pts.get(current.pts.size()-1);if(Math.hypot(hx-lp.x,hy-lp.y)>=minD)current.pts.add(new Pt(hx,hy,e.getHistoricalPressure(i),ht));}
+   Pt lp2=current.pts.get(current.pts.size()-1);if(Math.hypot(x-lp2.x,y-lp2.y)>=minD)current.pts.add(new Pt(x,y,pressure,tilt));invalidate();}
   }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
    if(tool.equals("lasso")&&lasso!=null){
     selection.clear();selected=null;

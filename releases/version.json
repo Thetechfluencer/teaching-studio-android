@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "2.2",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.2.apk.b64",
-  "sha256": "323a6c1e832aa553b55dc37fec3272fc8d07026a39e25d6a21eb38da3ed63671",
-  "notes": "v2.2: Class tools - worked example scaffold, misconception/trap card, fair random student picker, exit ticket, answer cover, lesson summary for WhatsApp. Basics fixed: Back exits focus, More/Less sync, zoom labels, pen size remembered, text sizing, shape direction, safe delete. All v2.1 features preserved."
+  "versionCode": 7,
+  "versionName": "2.3",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.3.apk.b64",
+  "sha256": "2d6b45230c2ac8e32b0a37174b3b9b28c24c618f82517de76557333ac96837ca",
+  "notes": "v2.3 Deco 640 edition: one-tap Best/Exam/Sketch/Stylus-only profiles, tilt-aware ink stored per point, unbuffered low-latency input with historical samples and prediction, stronger palm rejection, hover crosshair, expanded stylus buttons, live input-quality diagnostics and USB OTG troubleshooting. Honest Android driver limits shown in Diagnostics."
 }

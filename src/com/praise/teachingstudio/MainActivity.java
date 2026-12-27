@@ -8,7 +8,7 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=6;static final String VERSION_NAME="2.2";
+ static final int VERSION_CODE=7;static final String VERSION_NAME="2.3";
  TextView liveChip;LinearLayout liveNav;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -41,6 +41,7 @@ public class MainActivity extends Activity{
   dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",720);
   board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
   board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
+  board.tiltOn=prefs().getBoolean("tiltOn",true);board.predictionOn=prefs().getBoolean("predictionOn",true);board.decoProfile=prefs().getString("decoProfile","best");
   board.splitFrac=prefs().getFloat("splitFrac",0.60f);board.splitZoom=prefs().getFloat("splitZoom",1f);board.btn1Action=prefs().getString("btn1","toggle-eraser");board.btn2Action=prefs().getString("btn2","undo");
   Expr.degMode=prefs().getBoolean("degMode",false);highContrast=prefs().getBoolean("highContrast",false);compactBar=prefs().getBoolean("compactBar",false);leftHanded=prefs().getBoolean("leftHanded",false);board.highContrast=highContrast;
   loadCalibration();loadCustomQuestions();
@@ -821,7 +822,7 @@ public class MainActivity extends Activity{
   StringBuilder s=new StringBuilder();
   UsbManager usb=(UsbManager)getSystemService(USB_SERVICE);HashMap<String,UsbDevice> devs=usb.getDeviceList();
   if(devs.isEmpty())s.append("No USB device detected. Connect Deco 640 with USB-C OTG adapter, then reopen.\n");
-  for(UsbDevice d:devs.values())s.append("• ").append(d.getProductName()).append(" (").append(d.getManufacturerName()).append(") VID=").append(d.getVendorId()).append(" PID=").append(d.getProductId()).append("\n");
+  for(UsbDevice d:devs.values())s.append("• ").append(d.getProductName()).append(" (").append(d.getManufacturerName()).append(") VID=0x").append(Integer.toHexString(d.getVendorId())).append(" PID=0x").append(Integer.toHexString(d.getProductId())).append(" interfaces=").append(d.getInterfaceCount()).append("\n");
   return s.toString();
  }
  String inputReport(){
@@ -829,18 +830,21 @@ public class MainActivity extends Activity{
   InputManager im=(InputManager)getSystemService(INPUT_SERVICE);
   for(int id:im.getInputDeviceIds()){InputDevice d=im.getInputDevice(id);if(d==null)continue;
    s.append("• ").append(d.getName()).append(" sources=").append(d.getSources());
-   try{InputDevice.MotionRange pr=d.getMotionRange(MotionEvent.AXIS_PRESSURE);
-    if(pr!=null)s.append(" pressureRange=").append(pr.getMin()).append("..").append(pr.getMax());
-    InputDevice.MotionRange tr=d.getMotionRange(MotionEvent.AXIS_TILT);
-    if(tr!=null)s.append(" tiltRange=").append(tr.getMin()).append("..").append(tr.getMax());}catch(Exception e){}
+   try{int[] axes={MotionEvent.AXIS_X,MotionEvent.AXIS_Y,MotionEvent.AXIS_PRESSURE,MotionEvent.AXIS_TILT,MotionEvent.AXIS_ORIENTATION,MotionEvent.AXIS_SIZE};
+    String[] names={"x","y","pressure","tilt","orientation","size"};
+    for(int ai=0;ai<axes.length;ai++){InputDevice.MotionRange mr=d.getMotionRange(axes[ai]);
+     if(mr!=null)s.append(" ").append(names[ai]).append("=").append(String.format(Locale.US,"%.2f..%.2f",mr.getMin(),mr.getMax()));}
+    s.append(" vendor=").append(d.getVendorId()).append(" product=").append(d.getProductId());}catch(Exception e){}
    s.append("\n");}
   return s.toString();
  }
  void diagnosticsDialog(){
   StringBuilder s=new StringBuilder();
   s.append("Last input:\n").append(board.lastInput).append("\n\nUSB devices:\n").append(usbReport());
-  s.append("\nInput devices:\n").append(inputReport());
+  s.append("\nInput quality (this session):\n").append(board.inputQualityReport());
+  s.append("\n\nInput devices:\n").append(inputReport());
   s.append("\nApp: Teaching Studio v").append(VERSION_NAME).append(" (versionCode ").append(VERSION_CODE).append(")\nAutosave: on (atomic write, verified, backup copy)\nLessons on phone: ").append(lessonDir().list()==null?0:lessonDir().list().length).append(" file(s)\nFree storage: ").append(getFilesDir().getFreeSpace()/1048576).append(" MB\nTheme: ").append(dark?"dark":"light").append("  Pressure: ").append(board.pressureOn?board.pressureCurve:"off").append("  Eraser: ").append(board.eraserMode).append(" ").append(Math.round(board.eraserSize)).append("\nPalm rejection: ").append(board.palmReject?"on":"off").append("  Stylus only: ").append(board.stylusOnly?"on":"off").append("\nStylus buttons: 1=").append(board.btn1Action).append(", 2=").append(board.btn2Action).append(" (only if Android exposes them)\nBattery: ").append(batteryPercent()).append("%\n");
+  s.append("\nDeco 640 profile: ").append(board.decoProfile).append("  Tilt ink: ").append(board.tiltOn?"on":"off").append("  Prediction: ").append(board.predictionOn?"on":"off").append("\n");
   s.append("\nDeco 640: Android 10+ supported by XPPen; 16,384 pressure levels and 60° tilt in hardware. This app uses whatever pressure/tilt/buttons/hover Android exposes — draw a test stroke, then reopen Diagnostics. If pressure stays 1.000, Android/driver is not exposing pressure and strokes use the selected curve at full width. Nothing here is faked.");
   new AlertDialog.Builder(this).setTitle("Input Diagnostics").setMessage(s.toString())
    .setPositiveButton("Deco 640 setup wizard",(d,w)->decoWizard())
@@ -855,11 +859,33 @@ public class MainActivity extends Activity{
    +"STEP 5 — Test erasing: tap Eraser (or the pen's eraser end / button if exposed) and rub out a stroke.\n\n"
    +"STEP 6 — Buttons: press each stylus button while watching Diagnostics buttons= value. Configure actions in Settings → Stylus buttons.\n\n"
    +"STEP 7 — Calibration: if ink is offset from the pen tip, run Calibration and save (stored per orientation).\n\n"
+   +"STEP 8 — Best profile: Settings → Deco 640 profile → Best writing (natural pressure, light smoothing, tilt ink, palm rejection, low-latency prediction). Use Exam symbols for exact maths, or Stylus-only if your palm still marks.\n\n"
+   +"USB OTG TROUBLESHOOTING:\n• Use the supplied USB-to-USB-C OTG adapter directly first; remove hubs.\n• Reseat both ends and try the adapter the other way if it fits.\n• Charge the Galaxy A07; the phone powers the Deco.\n• Restart phone with Deco connected, then reopen setup.\n• Test the adapter with a USB mouse/flash drive to prove OTG works.\n• A powered USB-C hub may help battery, but charging + OTG together is hub/phone dependent.\n• If Diagnostics says finger/mouse instead of stylus, Android is not exposing pen data; writing still works, but pressure/tilt/buttons cannot be invented by the app.\n\n"
    +"Honest limit: XPPen lists 16,384 pressure levels + 60° tilt for the hardware, but the Galaxy A07 Android input stack decides what this app receives. Diagnostics shows the real values; nothing is simulated.";
   new AlertDialog.Builder(this).setTitle("XP-Pen Deco 640 setup").setMessage(msg)
    .setPositiveButton("Test on board",(d,w)->{showHome(false);setTool("pen");toast("Write a test stroke, then open Diagnostics");})
-   .setNeutralButton("Refresh detection",(d,w)->decoWizard())
+   .setNeutralButton("Best profile",(d,w)->applyDecoProfile("best"))
    .setNegativeButton("Calibration",(d,w)->calibrationDialog()).show();
+ }
+ void applyDecoProfile(String profile){
+  board.decoProfile=profile;board.pressureOn=true;board.palmReject=true;board.predictionOn=true;
+  if(profile.equals("exam")){board.pressureCurve="firm";board.smoothing=1;board.tiltOn=false;board.stylusOnly=false;}
+  else if(profile.equals("sketch")){board.pressureCurve="soft";board.smoothing=2;board.tiltOn=true;board.stylusOnly=false;}
+  else if(profile.equals("stylus-only")){board.pressureCurve="natural";board.smoothing=1;board.tiltOn=true;board.stylusOnly=true;}
+  else{board.decoProfile="best";board.pressureCurve="natural";board.smoothing=1;board.tiltOn=true;board.stylusOnly=false;}
+  prefs().edit().putString("decoProfile",board.decoProfile).putBoolean("pressure",true).putString("pressureCurve",board.pressureCurve)
+   .putInt("smoothing",board.smoothing).putBoolean("palmReject",true).putBoolean("stylusOnly",board.stylusOnly)
+   .putBoolean("tiltOn",board.tiltOn).putBoolean("predictionOn",true).apply();
+  board.invalidate();toast("Deco 640 profile: "+board.decoProfile);
+ }
+ void decoProfileDialog(){
+  String[] opts={"Best writing — natural pressure, light smoothing, tilt, palm rejection, prediction",
+   "Exam symbols — firmer pressure, tilt off, exact maths/science writing",
+   "Sketch / shading — soft pressure, strong smoothing, tilt on",
+   "Stylus-only — palm cannot draw; two fingers still pan/zoom"};
+  String[] vals={"best","exam","sketch","stylus-only"};
+  new AlertDialog.Builder(this).setTitle("Deco 640 profile (current: "+board.decoProfile+")")
+   .setItems(opts,(d,w)->applyDecoProfile(vals[w])).setNegativeButton("Cancel",null).show();
  }
  void loadCalibration(){
   boolean land=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
@@ -911,6 +937,9 @@ public class MainActivity extends Activity{
    "Deco 640 setup wizard",
    "Check for updates (GitHub)",
    "Keyboard & XP-Pen shortcuts",
+   "Deco 640 profile: "+board.decoProfile,
+   "Tilt ink (broader when pen tilts): "+(board.tiltOn?"On":"Off"),
+   "Low-latency ink prediction: "+(board.predictionOn?"On":"Off"),
    "Help & guides (offline)",
    "About & limitations"};
   new AlertDialog.Builder(this).setTitle("Settings").setItems(acts,(d,w)->{
@@ -932,7 +961,10 @@ public class MainActivity extends Activity{
     case 13:decoWizard();break;
     case 14:checkUpdates(true);break;
     case 15:new AlertDialog.Builder(this).setTitle("Shortcuts").setMessage("XP-Pen Deco 640 (where Android exposes buttons):\n• Button 1: "+board.btn1Action+"\n• Button 2: "+board.btn2Action+"\n• Eraser end (if exposed): erases\n\nKeyboard (Bluetooth/USB):\nCtrl+Z undo • Ctrl+Y redo\nP pen • E eraser • S select • L laser\nCtrl+S save now • Ctrl+T timer\n+ / − zoom • F fit page").setPositiveButton("OK",null).show();break;
-    case 16:helpDialog();break;
+    case 16:decoProfileDialog();break;
+    case 17:board.tiltOn=!board.tiltOn;prefs().edit().putBoolean("tiltOn",board.tiltOn).apply();board.invalidate();toast("Tilt ink "+(board.tiltOn?"on":"off"));break;
+    case 18:board.predictionOn=!board.predictionOn;prefs().edit().putBoolean("predictionOn",board.predictionOn).apply();board.invalidate();toast("Ink prediction "+(board.predictionOn?"on":"off"));break;
+    case 19:helpDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet screen sharing uses Meet's own Share screen.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
    }}).show();
  }
@@ -951,8 +983,8 @@ public class MainActivity extends Activity{
   }).show();
  }
  void stylusButtonsDialog(){
-  String[] actions={"toggle-eraser","undo","redo","laser","select","none"};
-  String[] labels={"Toggle Pen/Eraser","Undo","Redo","Laser pointer","Select tool","Do nothing"};
+  String[] actions={"toggle-eraser","undo","redo","laser","select","pen","next-page","prev-page","fit","none"};
+  String[] labels={"Toggle Pen/Eraser","Undo","Redo","Laser pointer","Select tool","Pen","Next page","Previous page","Fit page","Do nothing"};
   new AlertDialog.Builder(this).setTitle("Stylus button 1 action").setItems(labels,(d,w)->{
    board.btn1Action=actions[w];prefs().edit().putString("btn1",actions[w]).apply();
    new AlertDialog.Builder(this).setTitle("Stylus button 2 action").setItems(labels,(dd,ww)->{
@@ -1451,7 +1483,7 @@ public class MainActivity extends Activity{
    switch(w){
     case 0:body="Home → New Whiteboard creates a lesson. Lessons autosave on this phone (atomic write with a backup copy) and reopen from My Lessons. Add pages with More → Add page; duplicate, reorder, bookmark and rename pages from Pages.";break;
     case 1:body="Bottom bar (always visible): Pen, Eraser, Colour, Undo, Redo, More.\nMore row: Lasso, Fine, Marker, Highlight, Pencil, Brush, Select, Pan, Laser, shapes/diagrams, Size, Eraser settings, Selection menu, Text, page navigation, Background, Zoom, Fit, Clear.\nTop bar: Home, New, Lessons, PDF, Slides, Image, Record, LIVE Meet, Export, Tools, Timer, Split, Formulas, Questions, Voice notes, Lesson details, Diagnostics, Settings, Deco 640 setup, PDF studio, Help.\nTwo fingers pan/pinch-zoom anywhere on the board.";break;
-    case 2:body="Plug Deco 640 into the Galaxy A07 with the USB-to-USB-C OTG adapter. Run Deco 640 setup (top bar), write a test stroke, then check Diagnostics for the real tool type, pressure, tilt, buttons and hover Android reports. Calibrate per orientation if ink is offset. Configure stylus button actions and palm rejection in Settings. If pressure stays 1.000, the driver is not exposing pressure — strokes still work at fixed width.";break;
+    case 2:body="Plug Deco 640 into the Galaxy A07 with the USB-to-USB-C OTG adapter. Run Deco 640 setup (top bar), write a test stroke, then check Diagnostics for the real tool type, pressure, tilt, buttons and hover Android reports. Calibrate per orientation if ink is offset. Settings → Deco 640 profile: Best writing, Exam symbols, Sketch/shading or Stylus-only. Tilt ink, prediction, buttons and palm rejection are adjustable. If pressure stays 1.000, the driver is not exposing pressure — strokes still work at fixed width.";break;
     case 3:body="Select tool: tap an object to move it; drag the bottom-right handle to resize, top handle to rotate. Lasso tool: draw around objects to multi-select, then Selection menu for group/ungroup, align, distribute, duplicate, lock and layer order. Grouped objects select together.";break;
     case 4:body="PDF (top bar) imports pages as board pages you write over. PDF studio: thumbnails, text search (only if the PDF has a text layer — scanned PDFs do not), bookmarks, rotate, reorder, delete, export all or selected pages, share the original PDF. Slides: PDF/images import exactly; PPTX imports editable slide text only (layout/images not preserved — export to PDF for exact slides).";break;
     case 5:body="Record → choose preset (Low 480p / Standard 720p / High 1080p), Start, allow Android's screen-capture prompt. Pause/Resume/Stop from Record; MP4 saves to Movies/TeachingStudio with microphone audio. Meet/Zoom internal audio is NOT captured — your microphone is. Voice notes are separate short M4A clips attached to lesson+page, with rename, speed, seek and export.";break;
