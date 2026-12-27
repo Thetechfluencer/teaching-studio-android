@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
-  "versionName": "2.9",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.9.apk.b64",
-  "sha256": "cee0fa6c4a9c81842e1676d6c136aff136b032c828e734dea6616d6d60dfa292",
-  "notes": "v2.9 OpenBoard-style board: opens straight to board with Pen, clean stylus bar, on-board page controls, Deco pen always writes (no selection box), quick colours/sizes, erase annotations/page. 134 tests passed."
+  "versionCode": 14,
+  "versionName": "3.0",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.0.apk.b64",
+  "sha256": "e40ad81958c83bd851c884dc22655ea4c9c24fa1a8739b1894feb7d33d77576a",
+  "notes": "v3.0 writing-first interface: full-screen writing, maximised canvas, slim portrait bar, landscape side rail, page controls auto-hide while writing, palm guard at bottom/edges, Deco pen always writes. 145 tests passed."
 }

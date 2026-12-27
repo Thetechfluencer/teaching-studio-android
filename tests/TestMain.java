@@ -212,6 +212,18 @@ public class TestMain{
   check("openboard finger selects",StudioTools.effectiveGestureTool(false,false,"select").equals("select"));
   check("openboard lasso explicit stylus",StudioTools.effectiveGestureTool(true,false,"lasso").equals("lasso"));
   check("openboard eraser end erases",StudioTools.effectiveGestureTool(true,true,"pen").equals("eraser"));
+  // v3.0 writing-first interface
+  check("v3 overlay hides while writing",!StudioTools.overlayVisibleWhileWriting(true,true));
+  check("v3 overlay stays if auto-hide off",StudioTools.overlayVisibleWhileWriting(true,false));
+  check("v3 overlay back after pen up",StudioTools.overlayVisibleWhileWriting(false,true));
+  check("v3 palm guard bottom large finger",StudioTools.palmGuardReject(true,true,false,200,760,400,800,72));
+  check("v3 palm guard bottom after stylus",StudioTools.palmGuardReject(true,false,true,200,760,400,800,72));
+  check("v3 palm guard small finger no stylus writes",!StudioTools.palmGuardReject(true,false,false,200,760,400,800,72));
+  check("v3 palm guard middle writes",!StudioTools.palmGuardReject(true,true,true,200,400,400,800,72));
+  check("v3 palm guard stylus never rejected",!StudioTools.palmGuardReject(false,true,true,200,790,400,800,72));
+  check("v3 portrait bar slim",StudioTools.primaryBarDp(false)==56);
+  check("v3 landscape rail",StudioTools.primaryBarDp(true)==76&&StudioTools.railSide(true,false).equals("right")&&StudioTools.railSide(true,true).equals("left")&&StudioTools.railSide(false,false).equals("bottom"));
+  check("v3 chrome hidden default",StudioTools.chromeDp(false,false)==0&&StudioTools.chromeDp(true,false)>0);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

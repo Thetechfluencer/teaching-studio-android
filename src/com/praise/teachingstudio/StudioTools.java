@@ -157,6 +157,17 @@ class StudioTools{
   if(stylus&&("select".equals(tool)||"pan".equals(tool)))return "pen";
   return tool==null?"pen":tool;
  }
+ // v3.0 writing-first interface: pure layout/input decisions (unit tested)
+ static boolean overlayVisibleWhileWriting(boolean writing,boolean autoHide){return !(writing&&autoHide);}
+ static boolean palmGuardReject(boolean finger,boolean largeContact,boolean stylusSeen,float x,float y,float w,float h,float guardPx){
+  if(!finger||guardPx<=0||w<=0||h<=0)return false;
+  boolean bottom=y>=h-guardPx, edge=x<=guardPx*0.28f||x>=w-guardPx*0.28f;
+  return (bottom||edge)&&(largeContact||stylusSeen);
+ }
+ static int primaryBarDp(boolean landscape){return landscape?76:56;}
+ static int primaryButtonDp(boolean landscape){return landscape?48:48;}
+ static String railSide(boolean landscape,boolean leftHanded){return !landscape?"bottom":(leftHanded?"left":"right");}
+ static int chromeDp(boolean moreTools,boolean landscape){return moreTools?(landscape?100:152):0;}
  // v2.7 board types + immediate alignment
  static double boardLineSpacing(String bg,double guideSpacing){
   if(bg==null)return guideSpacing;

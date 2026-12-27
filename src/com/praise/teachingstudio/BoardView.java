@@ -1,7 +1,7 @@
 package com.praise.teachingstudio;
 import android.content.Context;import android.graphics.*;import android.view.*;import java.util.*;
 class BoardView extends View{
- interface Listener{void changed();void status(String s);void shapeSuggested(Obj stroke,String shape);}
+ interface Listener{void changed();void status(String s);void shapeSuggested(Obj stroke,String shape);default void writing(boolean active){}}
  Listener listener;Lesson lesson=new Lesson();
  String tool="pen";int color=Color.BLACK;float strokeWidth=5,alpha=1;boolean pressureOn=true;float grid=48;
  float scale=1,offX=40,offY=40;int exportW=0,exportH=0;Obj current=null,selected=null;float lastX,lastY,startWX,startWY;boolean navigating=false;
@@ -13,6 +13,7 @@ class BoardView extends View{
  // v2.0 ink / input settings
  String eraserMode="stroke";float eraserSize=36;String pressureCurve="natural";float pressureExp=1.0f;int smoothing=1;
  boolean palmReject=true,stylusOnly=false,recognizeShapes=false,highContrast=false;
+ boolean palmGuard=true;float palmGuardPx=0;boolean writingActive=false;
  boolean tiltOn=true,predictionOn=true;String decoProfile="best";
  // v2.5 neat writing: adaptive stabilization + handwriting guides
  int stabilization=1;boolean guidesOn=false,baselineSnap=false;float guideSpacing=64,marginX=80;
@@ -430,11 +431,14 @@ class BoardView extends View{
    lastButtons=buttons;
   }
   boolean stylus=toolType==MotionEvent.TOOL_TYPE_STYLUS||toolType==MotionEvent.TOOL_TYPE_ERASER;
+  if(action==MotionEvent.ACTION_DOWN&&!writingActive){writingActive=true;if(listener!=null)listener.writing(true);}
+  if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)&&writingActive){writingActive=false;if(listener!=null)listener.writing(false);}
   if(stylus){lastStylusAt=System.currentTimeMillis();if(action==MotionEvent.ACTION_DOWN)stylusDown=true;if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)stylusDown=false;}
   // Palm rejection: while stylus is down (or just lifted), ignore finger drawing.
   if(!stylus&&toolType==MotionEvent.TOOL_TYPE_FINGER){
    float touchSize=0,major=0;try{touchSize=e.getSize(0);major=e.getTouchMajor(0);}catch(Exception ex){}
    boolean largeContact=touchSize>0.22f||major>90;
+   if(palmGuard&&action==MotionEvent.ACTION_DOWN&&e.getPointerCount()<2&&StudioTools.palmGuardReject(true,largeContact,stylusSeen,e.getX(),e.getY(),getWidth(),getHeight(),palmGuardPx)){fingerRejected++;return true;}
    if(stylusOnly&&e.getPointerCount()<2){fingerRejected++;return true;}
    if(palmReject&&e.getPointerCount()<2&&(stylusDown||hoverSeen&&System.currentTimeMillis()-lastStylusAt<2500||System.currentTimeMillis()-lastStylusAt<1200||largeContact&&stylusSeen)){fingerRejected++;return true;}
   }

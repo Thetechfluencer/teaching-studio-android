@@ -2,22 +2,23 @@ package com.praise.teachingstudio;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.text.TextUtils;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
- BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow;FrameLayout root,boardFrame;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
+ BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
  boolean dark=true,live=false,focusMode=false;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=13;static final String VERSION_NAME="2.9";
+ static final int VERSION_CODE=14;static final String VERSION_NAME="3.0";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  board=new BoardView(this);board.listener=new BoardView.Listener(){public void changed(){scheduleSave();updateLabels();}public void status(String s){statusView.setText(s);}public void shapeSuggested(Obj stroke,String shape){shapeSuggestDialog(stroke,shape);}};
+  board=new BoardView(this);board.listener=new BoardView.Listener(){public void changed(){scheduleSave();updateLabels();}public void status(String s){statusView.setText(s);}public void shapeSuggested(Obj stroke,String shape){shapeSuggestDialog(stroke,shape);}public void writing(boolean active){onWriting(active);}};
   // Vertical layout: bars never overlay the board, status bar or nav bar.
-  LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
-  root=new FrameLayout(this);root.addView(column,new FrameLayout.LayoutParams(-1,-1));
+  column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
+  shell=new LinearLayout(this);shell.setOrientation(LinearLayout.HORIZONTAL);shell.addView(column,new LinearLayout.LayoutParams(0,-1,1));
+  root=new FrameLayout(this);root.addView(shell,new FrameLayout.LayoutParams(-1,-1));
   topBar=bar();toolBar=bar();primaryBar=bar();
   topScroll=wrapScroll(topBar);column.addView(topScroll,new LinearLayout.LayoutParams(-1,dp(52)));
   titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(dp(12),0,dp(12),0);
@@ -33,11 +34,11 @@ public class MainActivity extends Activity{
   focusExitBtn=new Button(this);focusExitBtn.setText("Exit focus");focusExitBtn.setAllCaps(false);focusExitBtn.setContentDescription("Exit exam focus mode");focusExitBtn.setVisibility(View.GONE);focusExitBtn.setOnClickListener(v->setFocusMode(false));
   FrameLayout.LayoutParams focusLp=new FrameLayout.LayoutParams(-2,dp(48),Gravity.TOP|Gravity.RIGHT);focusLp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(focusExitBtn,focusLp);
   toolScroll=wrapScroll(toolBar);column.addView(toolScroll,new LinearLayout.LayoutParams(-1,dp(52)));
-  column.addView(primaryBar,new LinearLayout.LayoutParams(-1,dp(60)));
+  column.addView(primaryBar,new LinearLayout.LayoutParams(-1,dp(56)));
   // Safe insets: keep all chrome clear of status bar, nav bar/gesture bar and cutout.
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
-   v.setPadding(l,t,r,bt);return insets;});
+   if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
   dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",720);
   board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
   board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
@@ -55,7 +56,7 @@ public class MainActivity extends Activity{
     .putBoolean("baselineSnap",false).putBoolean("guidesOn",false)
     .putInt("stabilization",board.stabilization).putString("tool","pen").apply();
   }
-  Expr.degMode=prefs().getBoolean("degMode",false);highContrast=prefs().getBoolean("highContrast",false);compactBar=prefs().getBoolean("compactBar",false);leftHanded=prefs().getBoolean("leftHanded",false);board.highContrast=highContrast;
+  Expr.degMode=prefs().getBoolean("degMode",false);highContrast=prefs().getBoolean("highContrast",false);compactBar=prefs().getBoolean("compactBar",false);leftHanded=prefs().getBoolean("leftHanded",false);board.highContrast=highContrast;fullScreenWriting=prefs().getBoolean("fullScreenWriting",true);autoHideOverlays=prefs().getBoolean("autoHideOverlays",true);board.palmGuard=prefs().getBoolean("palmGuard",true);board.palmGuardPx=dp(72);
   loadCalibration();loadCustomQuestions();
   timerView=new TextView(this);timerView.setTextSize(30);timerView.setTypeface(Typeface.DEFAULT_BOLD);timerView.setTextColor(Color.WHITE);timerView.setBackground(chip(Color.argb(220,13,27,48)));timerView.setPadding(dp(16),dp(6),dp(16),dp(6));timerView.setVisibility(View.GONE);
   FrameLayout.LayoutParams tlp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);tlp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(timerView,tlp);
@@ -77,7 +78,7 @@ public class MainActivity extends Activity{
   liveOverlayBtn(liveRow2,"Exit",v->{setLive(false);toast("Live mode off");});
   FrameLayout.LayoutParams nlp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);nlp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveNav,nlp);
   // OpenBoard-style page controls always on the board: previous / page / next / new page.
-  LinearLayout pageNav=new LinearLayout(this);pageNav.setOrientation(LinearLayout.HORIZONTAL);pageNav.setGravity(Gravity.CENTER_VERTICAL);
+  pageNav=new LinearLayout(this);pageNav.setOrientation(LinearLayout.HORIZONTAL);pageNav.setGravity(Gravity.CENTER_VERTICAL);
   pageNav.setBackground(chip(Color.argb(210,13,27,48)));pageNav.setPadding(dp(4),dp(4),dp(4),dp(4));
   liveOverlayBtn(pageNav,"◀",v->{if(board.lesson.current>0){board.lesson.current--;board.selected=null;board.selection.clear();board.invalidate();updateLabels();scheduleSave();}});
   pageNavLabel=new TextView(this);pageNavLabel.setTextColor(Color.WHITE);pageNavLabel.setTextSize(13);pageNavLabel.setTypeface(Typeface.DEFAULT_BOLD);pageNavLabel.setPadding(dp(6),0,dp(6),0);pageNav.addView(pageNavLabel);
@@ -87,7 +88,7 @@ public class MainActivity extends Activity{
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
-  updateLabels();setTool(prefs().getBoolean("openBoardV29",false)?prefs().getString("tool","pen"):"pen");prefs().edit().putBoolean("openBoardV29",true).apply();showHome(false);applyChrome();applyBarPrefs();checkUpdates(false);
+  updateLabels();setTool(prefs().getBoolean("openBoardV29",false)?prefs().getString("tool","pen"):"pen");prefs().edit().putBoolean("openBoardV29",true).apply();showHome(false);applyChrome();applyBarPrefs();applyOrientationLayout();applyImmersive();checkUpdates(false);
   if(!prefs().getBoolean("onboarded",false))onboardingDialog();
  }
  SharedPreferences prefs(){return getSharedPreferences("studio",MODE_PRIVATE);}
@@ -99,8 +100,8 @@ public class MainActivity extends Activity{
  HorizontalScrollView wrapScroll(View v){HorizontalScrollView s=new HorizontalScrollView(this);s.setHorizontalScrollBarEnabled(false);s.addView(v);return s;}
  Button btn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription(label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setMinHeight(dp(44));b.setMinWidth(0);b.setPadding(dp(12),0,dp(12),0);b.setOnClickListener(click);styleBtn(b,false);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.setMargins(dp(3),0,dp(3),0);parent.addView(b,lp);return b;}
- Button primaryBtn(String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription(label+" (always visible)");b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(52));b.setMinWidth(0);b.setPadding(dp(2),0,dp(2),0);b.setOnClickListener(click);styleBtn(b,false);
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(2),0,dp(2),0);primaryBar.addView(b,lp);return b;}
+ Button primaryBtn(String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription(label+" (always visible)");b.setTextSize(12);b.setAllCaps(false);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(48));b.setMinWidth(0);b.setPadding(dp(1),0,dp(1),0);b.setOnClickListener(click);styleBtn(b,false);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(2),0,dp(2),0);primaryBar.addView(b,lp);return b;}
  Button liveOverlayBtn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription("Live overlay: "+label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(48));b.setMinWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setOnClickListener(click);styleBtn(b,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(48));lp.setMargins(dp(2),dp(2),dp(2),dp(2));parent.addView(b,lp);return b;}
  void buildBars(){
   btn(topBar,"Home",v->showHome(homePanel.getVisibility()!=View.VISIBLE));
@@ -128,7 +129,7 @@ public class MainActivity extends Activity{
   btn(topBar,"Help",v->helpDialog());
   // Primary bar: always fully visible, never scrolls. Pen/Eraser/Colour/Undo/Redo/More.
   toolBtns.put("pen",primaryBtn("Pen",v->setTool("pen")));
-  toolBtns.put("highlighter",primaryBtn("Highlight",v->setTool("highlighter")));
+  toolBtns.put("highlighter",primaryBtn("Mark",v->setTool("highlighter")));toolBtns.get("highlighter").setContentDescription("Highlight (always visible)");
   toolBtns.put("eraser",primaryBtn("Eraser",v->setTool("eraser")));
   colourBtn=primaryBtn("Colour",v->colourDialog());
   primaryBtn("Undo",v->{board.undo();updateLabels();statusView.setText("Undo");});
@@ -163,7 +164,7 @@ public class MainActivity extends Activity{
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
   for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
    b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;case "score":scoreDialog();break;case "help":helpDialog();break;}});}
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(homePanel,lp);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);boardFrame.addView(homePanel,lp);
  }
  void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
  void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
@@ -174,6 +175,40 @@ public class MainActivity extends Activity{
   if(statusView!=null)statusView.setVisibility(vis);
   if(toolScroll!=null)toolScroll.setVisibility(vis);
   if(moreBtn!=null)moreBtn.setText(moreTools?"Less":"More");
+ }
+
+ void onWriting(boolean active){
+  if(overlayRestore!=null)handler.removeCallbacks(overlayRestore);
+  if(active){
+   if(moreTools){moreTools=false;applyChrome();} // writing collapses extra chrome: canvas maximises
+   if(autoHideOverlays){if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null&&live)liveNav.setVisibility(View.GONE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.GONE);}
+  }else if(autoHideOverlays){
+   overlayRestore=()->{if(pageNav!=null)pageNav.setVisibility(View.VISIBLE);if(liveNav!=null&&live)liveNav.setVisibility(View.VISIBLE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.VISIBLE);};
+   handler.postDelayed(overlayRestore,900);
+  }
+ }
+ void applyImmersive(){
+  int flags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+  if(fullScreenWriting)flags|=View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+  getWindow().getDecorView().setSystemUiVisibility(flags);
+ }
+ boolean isLandscape(){return getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;}
+ void applyOrientationLayout(){
+  if(primaryBar==null||shell==null||column==null)return;
+  boolean land=isLandscape();
+  // detach primary bar from wherever it is
+  if(primaryBar.getParent() instanceof ViewGroup)((ViewGroup)primaryBar.getParent()).removeView(primaryBar);
+  if(land){
+   primaryBar.setOrientation(LinearLayout.VERTICAL);primaryBar.setGravity(Gravity.CENTER);
+   for(int i=0;i<primaryBar.getChildCount();i++){View v=primaryBar.getChildAt(i);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1);lp.setMargins(dp(3),dp(2),dp(3),dp(2));v.setLayoutParams(lp);}
+   LinearLayout.LayoutParams rail=new LinearLayout.LayoutParams(dp(StudioTools.primaryBarDp(true)),-1);
+   if(leftHanded)shell.addView(primaryBar,0,rail);else shell.addView(primaryBar,rail);
+  }else{
+   primaryBar.setOrientation(LinearLayout.HORIZONTAL);primaryBar.setGravity(Gravity.CENTER_VERTICAL);
+   for(int i=0;i<primaryBar.getChildCount();i++){View v=primaryBar.getChildAt(i);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(2),0,dp(2),0);v.setLayoutParams(lp);}
+   column.addView(primaryBar,new LinearLayout.LayoutParams(-1,dp(StudioTools.primaryBarDp(false))));
+  }
+  if(board!=null)board.palmGuardPx=dp(land?56:72);
  }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
  void applyTheme(){
@@ -557,8 +592,7 @@ public class MainActivity extends Activity{
  }
  void setFocusMode(boolean on){
   focusMode=on;showHome(false);
-  topScroll.setVisibility(on?View.GONE:View.VISIBLE);titleRow.setVisibility(on?View.GONE:View.VISIBLE);statusView.setVisibility(on?View.GONE:View.VISIBLE);
-  if(on){toolScroll.setVisibility(View.GONE);}else applyChrome();focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
+  if(on){topScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);}else applyChrome();focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
   if(on)toast("Exam Focus Mode — Pen, Eraser, Colour, Undo, Redo and More stay visible");
  }
  void insertSymbol(String s){board.insertText(s,52);setTool("select");}
@@ -884,9 +918,7 @@ public class MainActivity extends Activity{
   toast("Recording started — return to board and teach");
  }
  void setLive(boolean on){
-  live=on;topScroll.setVisibility(live?View.GONE:View.VISIBLE);
-  if(live)toolScroll.setVisibility(View.GONE);else applyChrome();
-  titleRow.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);
+  if(live){topScroll.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);}else applyChrome();
   liveChip.setVisibility(live?View.VISIBLE:View.GONE);liveNav.setVisibility(live?View.VISIBLE:View.GONE);
   if(live)liveChip.setText("● LIVE — board ready");
   showHome(false);updateLabels();
@@ -1082,6 +1114,9 @@ public class MainActivity extends Activity{
    "Handwriting guides (lines + margin): "+(board.guidesOn?"On":"Off"),
    "Auto-align writing when pen lifts (off = writing stays where you put it): "+(board.baselineSnap?"On":"Off"),
    "Guide line spacing: "+Math.round(board.guideSpacing),
+   "Full-screen writing (hide phone bars): "+(fullScreenWriting?"On":"Off"),
+   "Auto-hide page controls while writing: "+(autoHideOverlays?"On":"Off"),
+   "Palm guard (bottom/edge finger rest ignored, Deco still writes): "+(board.palmGuard?"On":"Off"),
    "Help & guides (offline)",
    "About & limitations"};
   new AlertDialog.Builder(this).setTitle("Settings").setItems(acts,(d,w)->{
@@ -1089,7 +1124,7 @@ public class MainActivity extends Activity{
     case 0:dark=!dark;prefs().edit().putBoolean("dark",dark).apply();applyTheme();toast(dark?"Dark theme":"Light theme");break;
     case 1:highContrast=!highContrast;board.highContrast=highContrast;prefs().edit().putBoolean("highContrast",highContrast).apply();applyTheme();break;
     case 2:compactBar=!compactBar;prefs().edit().putBoolean("compactBar",compactBar).apply();applyBarPrefs();break;
-    case 3:leftHanded=!leftHanded;prefs().edit().putBoolean("leftHanded",leftHanded).apply();applyBarPrefs();break;
+    case 3:leftHanded=!leftHanded;prefs().edit().putBoolean("leftHanded",leftHanded).apply();applyBarPrefs();applyOrientationLayout();break;
     case 4:pressureDialog();break;
     case 5:{String[] opts={"Off — raw points","Light — quadratic smoothing (recommended)","Strong — extra averaging"};
       new AlertDialog.Builder(this).setTitle("Ink smoothing").setItems(opts,(dd,ww)->{board.smoothing=ww;prefs().edit().putInt("smoothing",ww).apply();board.invalidate();toast(opts[ww]);}).show();break;}
@@ -1111,7 +1146,10 @@ public class MainActivity extends Activity{
     case 20:board.guidesOn=!board.guidesOn;prefs().edit().putBoolean("guidesOn",board.guidesOn).apply();board.invalidate();toast("Handwriting guides "+(board.guidesOn?"on":"off"));break;
     case 21:board.baselineSnap=!board.baselineSnap;prefs().edit().putBoolean("baselineSnap",board.baselineSnap).apply();board.invalidate();toast("Auto-align "+(board.baselineSnap?"on — writing moves to lines when pen lifts":"off — writing stays where you put it"));break;
     case 22:{SeekBar s=new SeekBar(this);s.setMax(80);s.setProgress(Math.max(0,(int)board.guideSpacing-40));new AlertDialog.Builder(this).setTitle("Guide line spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.guideSpacing=40+s.getProgress();prefs().edit().putFloat("guideSpacing",board.guideSpacing).apply();board.invalidate();}).show();break;}
-    case 23:helpDialog();break;
+    case 23:fullScreenWriting=!fullScreenWriting;prefs().edit().putBoolean("fullScreenWriting",fullScreenWriting).apply();applyImmersive();toast(fullScreenWriting?"Full-screen writing on — swipe from edge for phone bars":"Full-screen writing off");break;
+    case 24:autoHideOverlays=!autoHideOverlays;prefs().edit().putBoolean("autoHideOverlays",autoHideOverlays).apply();toast(autoHideOverlays?"Page controls hide while you write":"Page controls stay visible");break;
+    case 25:board.palmGuard=!board.palmGuard;prefs().edit().putBoolean("palmGuard",board.palmGuard).apply();toast(board.palmGuard?"Palm guard on — rest your palm, Deco still writes":"Palm guard off");break;
+    case 26:helpDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
    }}).show();
  }
@@ -1139,8 +1177,8 @@ public class MainActivity extends Activity{
     toast("Buttons set (work only if Android exposes them — see Diagnostics)");}).show();
   }).show();
  }
- public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();if(!live)applyChrome();board.invalidate();}
- protected void onResume(){super.onResume();
+ public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();applyOrientationLayout();applyImmersive();if(!live&&!focusMode)applyChrome();board.invalidate();}
+ protected void onResume(){super.onResume();applyImmersive();
   if(live&&meetLaunched){meetLaunched=false;liveChip.setText("● LIVE — back on board");toast("Back on board — if Meet is sharing, students see this screen");}
  }
  protected void onPause(){super.onPause();saveLesson();}
