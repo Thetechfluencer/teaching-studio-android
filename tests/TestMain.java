@@ -157,6 +157,14 @@ public class TestMain{
   Lesson tiltBack=Lesson.parse(tiltLesson.serialize());
   check("tilt serialize roundtrip",tiltBack!=null&&Math.abs(tiltBack.pages.get(0).objs.get(0).pts.get(0).t-0.7f)<0.001);
 
+  check("lesson checklist",StudioTools.lessonChecklist("Physics","Waves").contains("Exit ticket"));
+  check("mark scheme feedback",StudioTools.markSchemeFeedback("Maths","Algebra").contains("Marks lost"));
+  check("support challenge",StudioTools.supportChallenge("Chemistry","Acids").contains("CHALLENGE"));
+  check("vocabulary card",StudioTools.vocabularyCard("Physics","Waves").contains("KEY WORDS"));
+  check("score percent",Math.abs(StudioTools.percentageScore(17,25)-68)<1e-9);
+  check("score feedback",StudioTools.scoreFeedback(17,25).contains("68.0%"));
+  boolean badTotal=false;try{StudioTools.percentageScore(1,0);}catch(IllegalArgumentException e){badTotal=true;}
+  check("score rejects zero total",badTotal);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

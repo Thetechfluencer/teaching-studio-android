@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "2.3",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.3.apk.b64",
-  "sha256": "2d6b45230c2ac8e32b0a37174b3b9b28c24c618f82517de76557333ac96837ca",
-  "notes": "v2.3 Deco 640 edition: one-tap Best/Exam/Sketch/Stylus-only profiles, tilt-aware ink stored per point, unbuffered low-latency input with historical samples and prediction, stronger palm rejection, hover crosshair, expanded stylus buttons, live input-quality diagnostics and USB OTG troubleshooting. Honest Android driver limits shown in Diagnostics."
+  "versionCode": 8,
+  "versionName": "2.4",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.4.apk.b64",
+  "sha256": "f4289114648875c351ff6d87bd7c99199ca0a7fb328734ed51b1b1856786894b",
+  "notes": "v2.4: lesson checklist, mark-scheme feedback, support+challenge, key-words vocabulary card, score calculator with next step. All v2.3 Deco 640 profiles, PDF studio, recording and Live Meet mode preserved. No dummy buttons."
 }

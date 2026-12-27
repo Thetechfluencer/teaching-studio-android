@@ -82,6 +82,31 @@ class StudioTools{
   keyPoints=clean(keyPoints,"We practised the key method and checked common exam traps.");homework=clean(homework,"Complete the practice questions from today's lesson.");
   return "Hello, this is Praise from Next-Gen Scholars Academy.\n\n"+student+" studied "+topic+" in "+subject+" today.\n\nKey points: "+keyPoints+"\n\nHomework: "+homework+"\n\nPlease send a clear photo of the completed work before our next lesson.";
  }
+ static String lessonChecklist(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  return "LESSON CHECKLIST — "+topic+"\n"+subject+"\n\n☐ Starter / diagnostic done\n☐ Key idea explained in plain words\n☐ Worked example modelled step by step\n☐ Guided practice attempted\n☐ Mark-scheme points checked\n☐ Common trap named and corrected\n☐ Independent question attempted\n☐ Exit ticket / confidence checked\n☐ Homework set and due date clear";
+ }
+ static String markSchemeFeedback(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  return "MARK-SCHEME FEEDBACK — "+topic+"\n"+subject+"\n\nMarks earned for:\n✓ Correct method / formula\n✓ Correct substitution / evidence\n✓ Correct working and units\n\nMarks lost because:\n\nExact correction:\n\nRewrite the final answer now:";
+ }
+ static String supportChallenge(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  return "SUPPORT + CHALLENGE — "+topic+"\n"+subject+"\n\nSUPPORT (start here):\nUse the formula / sentence starter:\n\nCORE (everyone):\n\nCHALLENGE (stretch):\nExplain why, compare, or solve without the scaffold:\n\nCheck: units, sign, evidence and final conclusion.";
+ }
+ static String vocabularyCard(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  return "KEY WORDS — "+topic+"\n"+subject+"\n\nWord:              Meaning in plain words:\n1.\n2.\n3.\n4.\n\nUse one key word in an exam sentence:\n\nTrap word to avoid confusing:";
+ }
+ static double percentageScore(double score,double total){
+  if(total<=0)throw new IllegalArgumentException("Total must be above zero");
+  return Math.max(0,Math.min(100,score/total*100));
+ }
+ static String scoreFeedback(double score,double total){
+  double pct=percentageScore(score,total);
+  String next=pct>=80?"Stretch: timed mixed questions and explain the method aloud.":pct>=60?"Secure the method: practise the missed mark-scheme points, then re-test.":pct>=40?"Re-teach the key idea with a worked example, then guided practice.":"Start again from the basics: diagnostic, plain-words explanation and one step at a time.";
+  return String.format(Locale.US,"Score: %.0f / %.0f = %.1f%%\nNext step: %s",score,total,pct,next);
+ }
  static double pressureShape(double pressure,String curve,double exponent){
   double v=Math.max(0,Math.min(1.4,pressure));
   if("soft".equals(curve))return Math.sqrt(v);
