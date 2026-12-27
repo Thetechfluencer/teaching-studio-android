@@ -14,6 +14,9 @@ class BoardView extends View{
  String eraserMode="stroke";float eraserSize=36;String pressureCurve="natural";float pressureExp=1.0f;int smoothing=1;
  boolean palmReject=true,stylusOnly=false,recognizeShapes=false,highContrast=false;
  boolean tiltOn=true,predictionOn=true;String decoProfile="best";
+ // v2.5 neat writing: adaptive stabilization + handwriting guides
+ int stabilization=2;boolean guidesOn=true,baselineSnap=true;float guideSpacing=64,marginX=80;
+ float inkX=0,inkY=0,inkP=1,inkT=0;boolean inkActive=false;
  // Live Deco/input quality evidence (real Android events only; never simulated)
  long inputSamples=0,historicalSamples=0,hoverSamples=0,buttonEvents=0,eraserEvents=0,fingerRejected=0;
  float pressureMin=99,pressureMax=0,tiltMax=0;boolean stylusSeen=false,hoverSeen=false,buttonSeen=false,eraserSeen=false;
@@ -59,7 +62,7 @@ class BoardView extends View{
   double secs=firstSampleAt==0?0:Math.max(0.001,(lastSampleAt-firstSampleAt)/1000.0);
   double rate=secs>0?inputSamples/secs:0;
   boolean pressureVaries=stylusSeen&&pressureMax-pressureMin>0.03f;
-  return "Deco profile: "+decoProfile+"  Tilt ink: "+(tiltOn?"on":"off")+"  Low-latency prediction: "+(predictionOn?"on":"off")
+  return "Deco profile: "+decoProfile+"  Stabilization: "+stabilization+"  Guides: "+(guidesOn?"on":"off")+"  Baseline snap: "+(baselineSnap?"on":"off")+"  Tilt ink: "+(tiltOn?"on":"off")+"  Low-latency prediction: "+(predictionOn?"on":"off")
    +"\n"+StudioTools.inputVerdict(stylusSeen,pressureVaries,tiltMax>0.02f,hoverSeen,buttonSeen)
    +"\nSamples: "+inputSamples+" ("+historicalSamples+" historical/coalesced)  Approx event rate: "+String.format(Locale.US,"%.0f",rate)+"/s"
    +"\nPressure seen: "+(stylusSeen?String.format(Locale.US,"%.3f .. %.3f",pressureMin,pressureMax):"none")
@@ -72,7 +75,7 @@ class BoardView extends View{
   super.onDraw(c);Page p=page();c.drawColor(p.bgColor);
   c.save();c.translate(offX,offY);c.scale(scale,scale);
   if(p.rotation!=0)c.rotate(p.rotation,550,400);
-  drawBg(c,p);
+  drawBg(c,p);drawGuides(c,p);
   float vl=wx(-60),vt=wy(-60),vr=wx(getWidth()+60),vb=wy(getHeight()+60);
   for(Obj o:p.objs){RectF b=o.bounds();if(b.right<vl||b.left>vr||b.bottom<vt||b.top>vb)continue;drawObj(c,o);}
   if(current!=null){drawObj(c,current);
@@ -116,6 +119,59 @@ class BoardView extends View{
   paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);paint.setTextSize(26);paint.setTypeface(Typeface.DEFAULT_BOLD);
   c.drawText("Reference: page "+(pi+1)+(rp.bookmark?" ★":""),x0+12,24,paint);
   paint.setColor(Color.rgb(0,150,136));c.drawRect(x0-3,0,x0+3,H,paint);
+ }
+ void drawGuides(Canvas c,Page p){
+  if(!guidesOn)return;
+  float l=wx(0),t=wy(0),r=wx(exportW>0?exportW:getWidth()),b=wy(exportH>0?exportH:getHeight());
+  boolean dark=p.bgColor==Color.BLACK;
+  paint.setStyle(Paint.Style.STROKE);paint.setAlpha(255);
+  // Baseline (stronger) + x-height midline (fainter) for each writing row.
+  for(float y=(float)Math.floor(t/guideSpacing)*guideSpacing;y<b+guideSpacing;y+=guideSpacing){
+   paint.setColor(dark?Color.rgb(70,110,140):Color.rgb(150,190,225));paint.setStrokeWidth(1.4f/scale);c.drawLine(l,y,r,y,paint);
+   paint.setColor(dark?Color.rgb(45,70,95):Color.rgb(205,228,245));paint.setStrokeWidth(1f/scale);
+   c.drawLine(l,y-guideSpacing*0.5f,r,y-guideSpacing*0.5f,paint);
+  }
+  // Left margin so lines start together instead of scattering.
+  paint.setColor(Color.rgb(235,150,160));paint.setStrokeWidth(1.6f/scale);c.drawLine(marginX,t,marginX,b,paint);
+ }
+ void beginInk(float x,float y,float pressure,float tilt){
+  inkX=x;inkY=y;inkP=pressure;inkT=tilt;inkActive=true;
+  current.pts.add(new Pt(x,y,pressure,tilt));
+ }
+ void addInk(float rawX,float rawY,float rawP,float rawT,boolean force){
+  if(current==null||current.pts.isEmpty())return;
+  if(!inkActive){inkX=current.pts.get(current.pts.size()-1).x;inkY=current.pts.get(current.pts.size()-1).y;inkP=rawP;inkT=rawT;inkActive=true;}
+  double[] s=StudioTools.stabilizedPoint(inkX,inkY,rawX,rawY,stabilization);
+  float x=force?(float)(s[0]+(rawX-s[0])*0.65):(float)s[0];
+  float y=force?(float)(s[1]+(rawY-s[1])*0.65):(float)s[1];
+  inkX=x;inkY=y;
+  inkP=(float)StudioTools.smoothedPressure(inkP,rawP,stabilization);
+  inkT=(float)StudioTools.smoothedPressure(inkT,rawT,stabilization);
+  Pt last=current.pts.get(current.pts.size()-1);
+  double dist=Math.hypot(x-last.x,y-last.y);
+  float minD=(stabilization==0?1.2f:2.4f)/scale;
+  if(!force&&dist<minD)return;
+  float maxStep=16f/scale;
+  if(dist>maxStep){
+   int steps=(int)Math.ceil(dist/maxStep);
+   for(int i=1;i<steps;i++){float f=(float)i/steps;
+    current.pts.add(new Pt(last.x+(x-last.x)*f,last.y+(y-last.y)*f,last.p+(inkP-last.p)*f,last.t+(inkT-last.t)*f));}
+  }
+  if(dist>=0.4f/scale||force)current.pts.add(new Pt(x,y,inkP,inkT));
+ }
+ void finishInk(Obj done){
+  inkActive=false;
+  if(done.type!=Obj.STROKE||done.pts.size()<2)return;
+  // Remove near-collinear jitter points, keep real corners (exam symbols stay exact).
+  done.pts=StudioTools.simplifyStroke(done.pts,stabilization>=2?1.1:0.6);
+  if(baselineSnap&&guidesOn&&done.pts.size()>=2){
+   float minX=1e9f,maxY=-1e9f;for(Pt q:done.pts){minX=Math.min(minX,q.x);maxY=Math.max(maxY,q.y);}
+   // Shift the whole stroke (shape unchanged) so its base sits on a guide line.
+   float dy=(float)StudioTools.snapShift(maxY,guideSpacing,guideSpacing*0.28);
+   float dx=(float)StudioTools.snapShift(minX-marginX,100000,18); // only near left margin
+   if(Math.abs(minX-marginX)>18)dx=0;else dx=marginX-minX;
+   if(dx!=0||dy!=0)for(Pt q:done.pts){q.x+=dx;q.y+=dy;}
+  }
  }
  void drawBg(Canvas c,Page p){
   if(p.bg.equals("white")||p.bg.equals("black")||p.bg.equals("custom")||p.bg.equals("green"))return;
@@ -384,7 +440,7 @@ class BoardView extends View{
    else if(erasing){pushUndo();eraseAt(x,y);}
    else if(tool.equals("laser")){laser.clear();laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
    else if(isShapeTool()){pushUndo();current=new Obj(Obj.SHAPE);current.shape=tool;current.color=color;current.width=strokeWidth;current.alpha=alpha;current.x=x;current.y=y;current.w=1;current.h=1;}
-   else{pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;current.pts.add(new Pt(x,y,pressure,tilt));}
+   else{pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;beginInk(x,y,pressure,tilt);}
   }else if(action==MotionEvent.ACTION_MOVE){
    if(tool.equals("lasso")&&lasso!=null){lasso.add(new Pt(x,y,pressure,tilt));invalidate();}
    else if(tool.equals("select")&&selected!=null&&!selected.locked){
@@ -396,11 +452,11 @@ class BoardView extends View{
    else if(erasing)eraseAt(x,y);
    else if(tool.equals("laser")){laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
    else if(current!=null&&current.type==Obj.SHAPE){current.w=x-current.x;current.h=y-current.y;invalidate();}
-   else if(current!=null){float minD=1.2f/scale;for(int i=0;i<e.getHistorySize();i++){historicalSamples++;
+   else if(current!=null){for(int i=0;i<e.getHistorySize();i++){historicalSamples++;
      float hsx=e.getHistoricalX(i),hsy=e.getHistoricalY(i);if(stylus){hsx=hsx*calibX+calibOffX;hsy=hsy*calibY+calibOffY;}
      float hx=wx(hsx),hy=wy(hsy),ht=tilt;try{ht=e.getHistoricalAxisValue(MotionEvent.AXIS_TILT,i);}catch(Exception ex){}
-     Pt lp=current.pts.get(current.pts.size()-1);if(Math.hypot(hx-lp.x,hy-lp.y)>=minD)current.pts.add(new Pt(hx,hy,e.getHistoricalPressure(i),ht));}
-   Pt lp2=current.pts.get(current.pts.size()-1);if(Math.hypot(x-lp2.x,y-lp2.y)>=minD)current.pts.add(new Pt(x,y,pressure,tilt));invalidate();}
+     addInk(hx,hy,e.getHistoricalPressure(i),ht,false);}
+   addInk(x,y,pressure,tilt,false);invalidate();}
   }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
    if(tool.equals("lasso")&&lasso!=null){
     selection.clear();selected=null;
@@ -409,7 +465,8 @@ class BoardView extends View{
     lasso=null;invalidate();
    }
    if(current!=null){
-    Obj done=current;current=null;
+    if(current.type==Obj.STROKE)addInk(x,y,pressure,tilt,true);
+    Obj done=current;current=null;finishInk(done);
     if(done.type==Obj.SHAPE){if(done.w<0){done.x+=done.w;done.w=-done.w;}if(done.h<0){done.y+=done.h;done.h=-done.h;}if(done.w<8&&done.h<8){done.w=260;done.h=180;}}
     page().objs.add(done);selected=done;selection.clear();selection.add(done);fire();
     if(recognizeShapes&&done.type==Obj.STROKE&&listener!=null){

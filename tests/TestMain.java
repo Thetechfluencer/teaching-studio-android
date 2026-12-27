@@ -165,6 +165,21 @@ public class TestMain{
   check("score feedback",StudioTools.scoreFeedback(17,25).contains("68.0%"));
   boolean badTotal=false;try{StudioTools.percentageScore(1,0);}catch(IllegalArgumentException e){badTotal=true;}
   check("score rejects zero total",badTotal);
+  // v2.5 neat writing
+  double[] stabSlow=StudioTools.stabilizedPoint(0,0,2,0,2);
+  check("stabilization removes slow jitter",stabSlow[0]>0&&stabSlow[0]<1.2);
+  double[] stabFast=StudioTools.stabilizedPoint(0,0,100,0,2);
+  check("stabilization follows fast pen",stabFast[0]>85);
+  check("stabilization off raw",StudioTools.stabilizedPoint(0,0,7,9,0)[0]==7);
+  check("pressure smoothed",StudioTools.smoothedPressure(0,1,2)>0.3&&StudioTools.smoothedPressure(0,1,2)<0.45);
+  check("baseline snap near",StudioTools.snapShift(58,64,18)==6);
+  check("baseline snap far none",StudioTools.snapShift(40,64,18)==0);
+  java.util.ArrayList<Pt> jitter=new java.util.ArrayList<>();
+  for(int i=0;i<=20;i++)jitter.add(new Pt(i*5,100+(i%2==0?0.4f:-0.4f),1));
+  check("simplify jitter line",StudioTools.simplifyStroke(jitter,1.1).size()<=3);
+  java.util.ArrayList<Pt> corner=new java.util.ArrayList<>();
+  corner.add(new Pt(0,0,1));corner.add(new Pt(50,0,1));corner.add(new Pt(50,50,1));
+  check("simplify keeps corner",StudioTools.simplifyStroke(corner,1.1).size()==3);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

@@ -135,6 +135,43 @@ class StudioTools{
   (buttonSeen?ok:missing).add("stylus buttons");
   return "Android exposes: "+String.join(", ",ok)+(missing.isEmpty()?".":"; not seen yet: "+String.join(", ",missing)+".");
  }
+ // v2.5 neat-writing ink math (pure/testable)
+ static double stabilizationAlpha(double distance,int level){
+  if(level<=0)return 1;
+  double base=level==1?0.55:level==2?0.38:0.26;
+  // Slow/small movements get most jitter removal; fast writing follows the pen closely.
+  return Math.max(base,Math.min(0.92,base+distance/55.0));
+ }
+ static double[] stabilizedPoint(double prevX,double prevY,double rawX,double rawY,int level){
+  double a=stabilizationAlpha(Math.hypot(rawX-prevX,rawY-prevY),level);
+  return new double[]{prevX+(rawX-prevX)*a,prevY+(rawY-prevY)*a};
+ }
+ static double smoothedPressure(double prev,double raw,int level){
+  if(level<=0)return raw;
+  double a=level==1?0.55:level==2?0.38:0.28;
+  return prev+(raw-prev)*a;
+ }
+ static double snapShift(double value,double spacing,double threshold){
+  if(spacing<=0||threshold<0)return 0;
+  double target=Math.round(value/spacing)*spacing,shift=target-value;
+  return Math.abs(shift)<=threshold?shift:0;
+ }
+ static java.util.ArrayList<Pt> simplifyStroke(java.util.List<Pt> pts,double epsilon){
+  java.util.ArrayList<Pt> out=new java.util.ArrayList<>();
+  if(pts==null||pts.isEmpty())return out;
+  if(pts.size()<=2||epsilon<=0){for(Pt q:pts)out.add(q.copy());return out;}
+  boolean[] keep=new boolean[pts.size()];keep[0]=keep[pts.size()-1]=true;
+  simplifyRange(pts,0,pts.size()-1,epsilon,keep);
+  for(int i=0;i<pts.size();i++)if(keep[i])out.add(pts.get(i).copy());
+  return out;
+ }
+ static void simplifyRange(java.util.List<Pt> pts,int a,int b,double epsilon,boolean[] keep){
+  if(b<=a+1)return;
+  Pt p=pts.get(a),q=pts.get(b);double dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy),best=-1;int bestI=-1;
+  for(int i=a+1;i<b;i++){Pt r=pts.get(i);double d=len<0.001?Math.hypot(r.x-p.x,r.y-p.y):Math.abs(dy*r.x-dx*r.y+q.x*p.y-q.y*p.x)/len;
+   if(d>best){best=d;bestI=i;}}
+  if(best>epsilon&&bestI>0){keep[bestI]=true;simplifyRange(pts,a,bestI,epsilon,keep);simplifyRange(pts,bestI,b,epsilon,keep);}
+ }
  static String safeFileName(String title,String suffix){
   String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");
