@@ -239,6 +239,12 @@ public class TestMain{
   check("v32 student page label",StudioTools.studentPageLabel(2,5).equals("2 / 5")&&StudioTools.studentPageLabel(9,5).equals("5 / 5"));
   check("v32 presentation header",StudioTools.presentationHeader("Quadratics","Mathematics","Ada").equals("Quadratics  \u2022  Mathematics  \u2022  Ada"));
   check("v32 laptop checklist honest",StudioTools.laptopChecklist().contains("Do Not Disturb")&&StudioTools.laptopChecklist().contains("cannot see Meet chat"));
+  // v3.3 easy navigation
+  check("v33 nav catalog grouped",StudioTools.navCatalog().length>=25&&StudioTools.navCatalog()[0][2].equals("Teach now"));
+  check("v33 nav search meet",StudioTools.navMatches(StudioTools.navCatalog()[3],"meet share"));
+  check("v33 nav search rejects",!StudioTools.navMatches(StudioTools.navCatalog()[3],"periodic"));
+  check("v33 nav empty search all",StudioTools.navMatches(StudioTools.navCatalog()[0],""));
+  check("v33 android limits honest",StudioTools.androidLimitsShort().contains("Do Not Disturb")&&StudioTools.androidLimitsShort().contains("Android exposing"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

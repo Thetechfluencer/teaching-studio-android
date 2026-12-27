@@ -1,5 +1,5 @@
 package com.praise.teachingstudio;
-import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.content.pm.ActivityInfo;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.text.TextUtils;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
+import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.content.pm.ActivityInfo;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.Editable;import android.text.InputType;import android.text.TextUtils;import android.text.TextWatcher;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
  BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true,landscapeOnly=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
@@ -8,7 +8,7 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=16;static final String VERSION_NAME="3.2";
+ static final int VERSION_CODE=17;static final String VERSION_NAME="3.3";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -123,6 +123,7 @@ public class MainActivity extends Activity{
  Button liveOverlayBtn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription("Live overlay: "+label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(48));b.setMinWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setOnClickListener(click);styleBtn(b,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(48));lp.setMargins(dp(2),dp(2),dp(2),dp(2));parent.addView(b,lp);return b;}
  void buildBars(){
   btn(topBar,"Home",v->showHome(homePanel.getVisibility()!=View.VISIBLE));
+  btn(topBar,"Find tool",v->findToolDialog());
   btn(topBar,"New",v->newLesson());
   btn(topBar,"Lessons",v->lessonsDialog());
   btn(topBar,"PDF",v->pickFile(REQ_PDF,"application/pdf"));
@@ -154,7 +155,7 @@ public class MainActivity extends Activity{
   colourBtn=primaryBtn("Colour",v->colourDialog());
   primaryBtn("Undo",v->{board.undo();updateLabels();statusView.setText("Undo");});
   primaryBtn("Redo",v->{board.redo();updateLabels();statusView.setText("Redo");});
-  moreBtn=primaryBtn("More",v->{moreTools=!moreTools;applyChrome();});
+  moreBtn=primaryBtn("Menu",v->{moreTools=!moreTools;applyChrome();});
   // Secondary bar: scrolls sideways for the rest.
   btn(toolBar,"Black",v->quickColour(Color.BLACK,"Black"));btn(toolBar,"Blue",v->quickColour(Color.BLUE,"Blue"));btn(toolBar,"Red",v->quickColour(Color.RED,"Red"));btn(toolBar,"Green",v->quickColour(Color.rgb(0,150,0),"Green"));btn(toolBar,"Thin",v->quickSize(2.5f));btn(toolBar,"Medium",v->quickSize(5));btn(toolBar,"Thick",v->quickSize(10));
   String[][] tools={{"Lasso","lasso"},{"Fine","fine"},{"Marker","marker"},{"Pencil","pencil"},{"Brush","brush"},{"Select (finger)","select"},{"Hand","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
@@ -178,14 +179,60 @@ public class MainActivity extends Activity{
   btn(toolBar,"Clear",v->confirm("Clear this page?","All objects on this page will be removed. Undo can restore them.",()->{board.pushUndo();board.page().objs.clear();board.selected=null;board.invalidate();scheduleSave();}));
  }
  void buildHome(){
-  homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
-  TextView h=new TextView(this);h.setText("Professional Teaching Studio v"+VERSION_NAME+"\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
-  TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
-  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Laptop mode — clean student view like a laptop board","laptop"},{"Student view — hide all controls","student"},{"One-tap Google Meet teaching mode","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Worked example scaffold","worked"},{"Misconception / exam trap card","trap"},{"Random student picker — fair, no repeats","picker"},{"Exit ticket","exit"},{"Answer cover — hide then reveal","cover"},{"Lesson summary for parent / WhatsApp","summary"},{"Lesson checklist","checklist"},{"Mark-scheme feedback card","feedback"},{"Support + challenge card","support"},{"Key words / vocabulary card","vocab"},{"Score calculator & next step","score"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
-  ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
-  for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
-   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "laptop":laptopModeDialog();break;case "student":setStudentView(true);break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;case "score":scoreDialog();break;case "help":helpDialog();break;}});}
+  homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(16),dp(12),dp(16),dp(12));
+  TextView h=new TextView(this);h.setText("Teaching Studio v"+VERSION_NAME+"  •  Home");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
+  TextView s=new TextView(this);s.setText("Start in one tap. Board tools stay on the side rail. Search below if you cannot see a tool.");s.setTextSize(15);s.setPadding(0,6,0,10);homePanel.addView(s);
+  HorizontalScrollView qScroll=new HorizontalScrollView(this);qScroll.setHorizontalScrollBarEnabled(false);
+  LinearLayout quick=new LinearLayout(this);quick.setOrientation(LinearLayout.HORIZONTAL);qScroll.addView(quick);homePanel.addView(qScroll,new LinearLayout.LayoutParams(-1,dp(58)));
+  String[][] quickItems={{"Write","close"},{"New","new"},{"Lessons","lessons"},{"Laptop + Meet","laptop"},{"PDF","pdf"},{"Find tool","find"}};
+  for(String[] it:quickItems){Button b=new Button(this);b.setText(it[0]);b.setContentDescription("Quick action: "+it[0]);b.setTextSize(16);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT_BOLD);styleBtn(b,it[1].equals("close"));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(132),dp(52));lp.setMargins(dp(3),dp(3),dp(3),dp(3));quick.addView(b,lp);b.setOnClickListener(v->{if(it[1].equals("find"))findToolDialog();else runHomeAction(it[1]);});}
+  EditText search=new EditText(this);search.setHint("Search tools — try Meet, PDF, timer, Deco…");search.setSingleLine(true);search.setTextSize(16);search.setMinHeight(dp(52));homePanel.addView(search,new LinearLayout.LayoutParams(-1,dp(54)));
+  ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  java.util.ArrayList<View> rows=new java.util.ArrayList<>();String lastSection="";
+  for(String[] it:StudioTools.navCatalog()){
+   if(!it[2].equals(lastSection)){lastSection=it[2];TextView head=new TextView(this);head.setText(lastSection);head.setTextSize(17);head.setTypeface(Typeface.DEFAULT_BOLD);head.setPadding(dp(4),dp(14),dp(4),dp(6));head.setTag("section:"+lastSection);list.addView(head);rows.add(head);}
+   Button b=new Button(this);b.setText(it[0]);b.setContentDescription(it[0]+", "+it[2]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));b.setTag(it);list.addView(b);rows.add(b);
+   b.setOnClickListener(v->runHomeAction(it[1]));
+  }
+  TextView limits=new TextView(this);limits.setText(StudioTools.androidLimitsShort());limits.setTextSize(13);limits.setPadding(dp(4),dp(16),dp(4),dp(8));list.addView(limits);
+  search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){String q=c.toString();java.util.HashSet<String> visibleSections=new java.util.HashSet<>();for(View v:rows)if(v instanceof Button){String[] it=(String[])v.getTag();boolean show=StudioTools.navMatches(it,q);v.setVisibility(show?View.VISIBLE:View.GONE);if(show)visibleSections.add(it[2]);}for(View v:rows)if(v instanceof TextView)v.setVisibility(visibleSections.contains(((String)v.getTag()).substring(8))?View.VISIBLE:View.GONE);}public void afterTextChanged(Editable e){}});
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);boardFrame.addView(homePanel,lp);
+ }
+ void runHomeAction(String action){
+  showHome(false);
+  switch(action){
+   case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;
+   case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;
+   case "templates":templatesDialog();break;case "laptop":laptopModeDialog();break;case "student":setStudentView(true);break;
+   case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;
+   case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;
+   case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;
+   case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;
+   case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;
+   case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;
+   case "focus":setFocusMode(true);break;case "class":classToolsDialog();break;case "export":exportDialog();break;
+   case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;
+   case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;
+   case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;
+   case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;
+   case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;
+   case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;
+   case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;
+   case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;
+   case "score":scoreDialog();break;case "help":helpDialog();break;case "close":setTool("pen");break;
+   default:toast("Tool unavailable");break;
+  }
+ }
+ void findToolDialog(){
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(16),dp(8),dp(16),dp(8));
+  EditText search=new EditText(this);search.setHint("Type: Meet, PDF, timer, Deco…");search.setSingleLine(true);search.setTextSize(17);box.addView(search,new LinearLayout.LayoutParams(-1,dp(54)));
+  ListView results=new ListView(this);box.addView(results,new LinearLayout.LayoutParams(-1,dp(360)));
+  java.util.ArrayList<String[]> shown=new java.util.ArrayList<>();
+  Runnable refresh=()->{shown.clear();java.util.ArrayList<String> labels=new java.util.ArrayList<>();for(String[] it:StudioTools.navCatalog())if(StudioTools.navMatches(it,search.getText().toString())){shown.add(it);labels.add(it[0]+"  •  "+it[2]);}results.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels));};
+  search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){refresh.run();}public void afterTextChanged(Editable e){}});
+  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("Find a tool").setView(box).setNegativeButton("Close",null).create();
+  results.setOnItemClickListener((parent,view,pos,id)->{dlg.dismiss();runHomeAction(shown.get(pos)[1]);});
+  dlg.show();refresh.run();
  }
  void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
  void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
@@ -198,7 +245,7 @@ public class MainActivity extends Activity{
   if(titleRow!=null)titleRow.setVisibility(isLandscape()?View.GONE:vis);
   if(statusView!=null)statusView.setVisibility(isLandscape()?View.GONE:vis);
   if(toolScroll!=null)toolScroll.setVisibility(vis);
-  if(moreBtn!=null)moreBtn.setText(moreTools?"Less":"More");
+  if(moreBtn!=null)moreBtn.setText(moreTools?"Less":"Menu");
  }
 
  void onWriting(boolean active){

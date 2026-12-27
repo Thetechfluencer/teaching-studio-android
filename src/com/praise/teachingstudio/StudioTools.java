@@ -291,6 +291,46 @@ class StudioTools{
    +"7. Finish: Stop sharing in Meet, leave, then Show controls → Export to send the lesson PDF to students/parents.\n\n"
    +"Honest limits: students see your whole phone screen while sharing, including any notification that appears — Do Not Disturb matters. Teaching Studio cannot see Meet chat/participants, mute anyone, start sharing for you, or capture Meet internal audio. A phone screen is smaller than a laptop, so write large and use pages instead of crowding one page.";
  }
+ // v3.3 easy navigation catalog (pure/testable)
+ static String[][] navCatalog(){
+  return new String[][]{
+   {"Start writing","close","Teach now","board pen write continue"},
+   {"New whiteboard","new","Teach now","new lesson blank"},
+   {"My lessons","lessons","Teach now","open saved lesson"},
+   {"Laptop mode + Meet","laptop","Teach now","meet share student view laptop"},
+   {"Google Meet","live","Teach now","join meeting link code"},
+   {"Student view","student","Teach now","hide controls share clean"},
+   {"PDF / slides","pdf","Files","import annotate document"},
+   {"Slides / images","slides","Files","pptx image presentation"},
+   {"PDF studio","pdfstudio","Files","thumbnails search bookmarks pages"},
+   {"Templates","templates","Board","ruled graph dark exam board"},
+   {"Teaching tools","tools","Subject tools","maths physics chemistry diagrams"},
+   {"Formula library","formulas","Subject tools","formula search"},
+   {"Question bank","questions","Subject tools","practice questions solutions"},
+   {"Equation balancer","balancer","Subject tools","chemistry balance"},
+   {"Chemistry calculations","chemcalc","Subject tools","mole ph titration"},
+   {"Lesson Pack","pack","Class","objectives starter practice exit"},
+   {"Class tools","class","Class","picker cover checklist feedback"},
+   {"Timer / quiz","quiz","Class","countdown quiz timer"},
+   {"Random student picker","picker","Class","choose student fair"},
+   {"Homework & parent report","report","Class","whatsapp parent homework"},
+   {"Record lesson","record","Share","screen microphone video"},
+   {"Voice notes","voice","Share","audio note"},
+   {"Export / share","export","Share","pdf image whatsapp send"},
+   {"Deco 640 setup","deco","Settings & help","xp pen tablet otg"},
+   {"Diagnostics","diag","Settings & help","pressure tilt buttons test"},
+   {"Settings","settings","Settings & help","theme landscape palm writing"},
+   {"Help","help","Settings & help","guide limits android"},
+   {"Check for updates","update","Settings & help","github update version"}
+  };
+ }
+ static boolean navMatches(String[] item,String query){
+  if(query==null||query.trim().isEmpty())return true;
+  String hay=(item[0]+" "+item[2]+" "+item[3]).toLowerCase(Locale.US);
+  for(String w:query.toLowerCase(Locale.US).trim().split("\\s+"))if(!hay.contains(w))return false;
+  return true;
+ }
+ static String androidLimitsShort(){return "Android limits: Meet asks you to confirm Share screen; students see notifications unless Do Not Disturb is on; Meet chat/internal audio stay in Meet; Deco pressure/tilt/buttons depend on Android exposing them.";}
  static String safeFileName(String title,String suffix){
   String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");

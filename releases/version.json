@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "3.2",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.2.apk.b64",
-  "sha256": "994d98da57b567d6fe624357bd8164079d61273e48e909ccd37a4b2b8f026872",
-  "notes": "v3.2 laptop-like teaching: Laptop mode one tap (landscape, large writing, whiteboard, palm guard) plus clean Student view hiding all controls for Meet sharing; PDF/slides, timer, recording, pages one tap away; Live Mode state fixed. 158 tests passed."
+  "versionCode": 17,
+  "versionName": "3.3",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.3.apk.b64",
+  "sha256": "a6a4c6872712fa21a07f22d0124928ab15f487e990890d5b9730cb1ff514fbc5",
+  "notes": "v3.3 easy navigation: quick actions, grouped Home, live tool search/Find tool, Menu rail, Android limits stated. 163 tests passed."
 }
