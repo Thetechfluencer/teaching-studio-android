@@ -2,13 +2,13 @@ package com.praise.teachingstudio;
 import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.text.TextUtils;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
- BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow;FrameLayout root,boardFrame;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=true;
+ BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow;FrameLayout root,boardFrame;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
  boolean dark=true,live=false,focusMode=false;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=12;static final String VERSION_NAME="2.8";
+ static final int VERSION_CODE=13;static final String VERSION_NAME="2.9";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -76,10 +76,18 @@ public class MainActivity extends Activity{
   liveOverlayBtn(liveRow2,"Meet",v->{String saved=prefs().getString("meetLink","");if(saved==null||saved.isEmpty())liveDialog();else launchMeet(saved);});
   liveOverlayBtn(liveRow2,"Exit",v->{setLive(false);toast("Live mode off");});
   FrameLayout.LayoutParams nlp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);nlp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveNav,nlp);
+  // OpenBoard-style page controls always on the board: previous / page / next / new page.
+  LinearLayout pageNav=new LinearLayout(this);pageNav.setOrientation(LinearLayout.HORIZONTAL);pageNav.setGravity(Gravity.CENTER_VERTICAL);
+  pageNav.setBackground(chip(Color.argb(210,13,27,48)));pageNav.setPadding(dp(4),dp(4),dp(4),dp(4));
+  liveOverlayBtn(pageNav,"◀",v->{if(board.lesson.current>0){board.lesson.current--;board.selected=null;board.selection.clear();board.invalidate();updateLabels();scheduleSave();}});
+  pageNavLabel=new TextView(this);pageNavLabel.setTextColor(Color.WHITE);pageNavLabel.setTextSize(13);pageNavLabel.setTypeface(Typeface.DEFAULT_BOLD);pageNavLabel.setPadding(dp(6),0,dp(6),0);pageNav.addView(pageNavLabel);
+  liveOverlayBtn(pageNav,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.selected=null;board.selection.clear();board.invalidate();updateLabels();scheduleSave();}});
+  liveOverlayBtn(pageNav,"+ Page",v->{board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;board.selected=null;board.selection.clear();setTool("pen");board.invalidate();updateLabels();scheduleSave();toast("New page — write");});
+  FrameLayout.LayoutParams plp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);plp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(pageNav,plp);
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
-  updateLabels();showHome(true);setTool(prefs().getString("tool","pen"));showHome(true);applyBarPrefs();checkUpdates(false);
+  updateLabels();setTool(prefs().getBoolean("openBoardV29",false)?prefs().getString("tool","pen"):"pen");prefs().edit().putBoolean("openBoardV29",true).apply();showHome(false);applyChrome();applyBarPrefs();checkUpdates(false);
   if(!prefs().getBoolean("onboarded",false))onboardingDialog();
  }
  SharedPreferences prefs(){return getSharedPreferences("studio",MODE_PRIVATE);}
@@ -120,13 +128,15 @@ public class MainActivity extends Activity{
   btn(topBar,"Help",v->helpDialog());
   // Primary bar: always fully visible, never scrolls. Pen/Eraser/Colour/Undo/Redo/More.
   toolBtns.put("pen",primaryBtn("Pen",v->setTool("pen")));
+  toolBtns.put("highlighter",primaryBtn("Highlight",v->setTool("highlighter")));
   toolBtns.put("eraser",primaryBtn("Eraser",v->setTool("eraser")));
   colourBtn=primaryBtn("Colour",v->colourDialog());
   primaryBtn("Undo",v->{board.undo();updateLabels();statusView.setText("Undo");});
   primaryBtn("Redo",v->{board.redo();updateLabels();statusView.setText("Redo");});
-  moreBtn=primaryBtn("More",v->{moreTools=!moreTools;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);moreBtn.setText(moreTools?"Less":"More");});
+  moreBtn=primaryBtn("More",v->{moreTools=!moreTools;applyChrome();});
   // Secondary bar: scrolls sideways for the rest.
-  String[][] tools={{"Lasso","lasso"},{"Fine","fine"},{"Marker","marker"},{"Highlight","highlighter"},{"Pencil","pencil"},{"Brush","brush"},{"Select","select"},{"Pan","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
+  btn(toolBar,"Black",v->quickColour(Color.BLACK,"Black"));btn(toolBar,"Blue",v->quickColour(Color.BLUE,"Blue"));btn(toolBar,"Red",v->quickColour(Color.RED,"Red"));btn(toolBar,"Green",v->quickColour(Color.rgb(0,150,0),"Green"));btn(toolBar,"Thin",v->quickSize(2.5f));btn(toolBar,"Medium",v->quickSize(5));btn(toolBar,"Thick",v->quickSize(10));
+  String[][] tools={{"Lasso","lasso"},{"Fine","fine"},{"Marker","marker"},{"Pencil","pencil"},{"Brush","brush"},{"Select (finger)","select"},{"Hand","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
   for(String[] t:tools)toolBtns.put(t[1],btn(toolBar,t[0],v->setTool(t[1])));
   String[][] shapes2={{"Diamond","diamond"},{"Hexagon","hexagon"},{"Cube","cube"},{"Cylinder","cylinder"},{"Sphere","sphere"},{"Angle","angle"},{"Ruler","ruler"},{"Protractor","protractor"},{"Beaker","beaker"},{"Flask","flask"},{"Atom","atom"},{"Magnet","magnet"},{"Bulb","bulb"},{"Spring","spring"}};
   for(String[] t:shapes2)toolBtns.put(t[1],btn(toolBar,t[0],v->setTool(t[1])));
@@ -155,6 +165,16 @@ public class MainActivity extends Activity{
    b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;case "score":scoreDialog();break;case "help":helpDialog();break;}});}
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(homePanel,lp);
  }
+ void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
+ void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
+ void applyChrome(){ // OpenBoard clean board: only stylus bar + page controls; More reveals everything
+  int vis=moreTools?View.VISIBLE:View.GONE;
+  if(topScroll!=null)topScroll.setVisibility(vis);
+  if(titleRow!=null)titleRow.setVisibility(vis);
+  if(statusView!=null)statusView.setVisibility(vis);
+  if(toolScroll!=null)toolScroll.setVisibility(vis);
+  if(moreBtn!=null)moreBtn.setText(moreTools?"Less":"More");
+ }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
  void applyTheme(){
   int bg=highContrast?Color.BLACK:(dark?Color.rgb(13,27,48):Color.rgb(238,242,247));int fg=(dark||highContrast)?Color.WHITE:Color.rgb(13,27,48);
@@ -178,7 +198,7 @@ public class MainActivity extends Activity{
   if(!t.equals("select")&&!t.equals("lasso")){board.selected=null;board.selection.clear();board.invalidate();}
   currentTool=t;refreshToolButtons();prefs().edit().putString("tool",t).putFloat("size",board.strokeWidth).apply();showHome(false);
  }
- void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");if(livePageLabel!=null)livePageLabel.setText((board.lesson.current+1)+"/"+board.lesson.pages.size());}
+ void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");if(livePageLabel!=null)livePageLabel.setText((board.lesson.current+1)+"/"+board.lesson.pages.size());if(pageNavLabel!=null)pageNavLabel.setText((board.lesson.current+1)+" / "+board.lesson.pages.size());}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void insertWelcome(){board.insertText("Welcome, Praise\nConnect Deco 640 by USB-C OTG and write here.",44);board.undoStack.clear();}
  void scheduleSave(){if(autosave!=null)handler.removeCallbacks(autosave);autosave=this::saveLesson;handler.postDelayed(autosave,700);}
@@ -538,7 +558,7 @@ public class MainActivity extends Activity{
  void setFocusMode(boolean on){
   focusMode=on;showHome(false);
   topScroll.setVisibility(on?View.GONE:View.VISIBLE);titleRow.setVisibility(on?View.GONE:View.VISIBLE);statusView.setVisibility(on?View.GONE:View.VISIBLE);
-  toolScroll.setVisibility(on?View.GONE:(moreTools?View.VISIBLE:View.GONE));focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
+  if(on){toolScroll.setVisibility(View.GONE);}else applyChrome();focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
   if(on)toast("Exam Focus Mode — Pen, Eraser, Colour, Undo, Redo and More stay visible");
  }
  void insertSymbol(String s){board.insertText(s,52);setTool("select");}
@@ -767,9 +787,13 @@ public class MainActivity extends Activity{
  }
  void eraserDialog(){
   String[] acts={"Mode: "+(board.eraserMode.equals("pixel")?"Pixel (removes touched part of stroke)":"Stroke (removes whole stroke)")+" — tap to switch",
-   "Eraser size: "+Math.round(board.eraserSize)+" — tap to adjust"};
+   "Eraser size: "+Math.round(board.eraserSize)+" — tap to adjust",
+   "Erase annotations only (keep text/images/shapes)",
+   "Erase whole page"};
   new AlertDialog.Builder(this).setTitle("Eraser settings").setItems(acts,(d,w)->{
    if(w==0){board.eraserMode=board.eraserMode.equals("pixel")?"stroke":"pixel";prefs().edit().putString("eraserMode",board.eraserMode).apply();toast("Eraser: "+board.eraserMode);setTool("eraser");}
+   else if(w==2){board.pushUndo();board.page().objs.removeIf(o->o.type==Obj.STROKE);board.selected=null;board.selection.clear();board.invalidate();scheduleSave();toast("Annotations erased");}
+   else if(w==3){confirm("Erase whole page?","All objects on this page will be removed. Undo can restore them.",()->{board.pushUndo();board.page().objs.clear();board.selected=null;board.selection.clear();board.invalidate();scheduleSave();});}
    else{SeekBar s=new SeekBar(this);s.setMax(120);s.setProgress((int)board.eraserSize);s.setContentDescription("Eraser size");
     new AlertDialog.Builder(this).setTitle("Eraser size").setView(s).setPositiveButton("Done",(dd,ww)->{board.eraserSize=Math.max(8,s.getProgress());prefs().edit().putFloat("eraserSize",board.eraserSize).apply();}).show();}
   }).show();
@@ -861,7 +885,7 @@ public class MainActivity extends Activity{
  }
  void setLive(boolean on){
   live=on;topScroll.setVisibility(live?View.GONE:View.VISIBLE);
-  toolScroll.setVisibility(live||!moreTools?View.GONE:View.VISIBLE);
+  if(live)toolScroll.setVisibility(View.GONE);else applyChrome();
   titleRow.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);
   liveChip.setVisibility(live?View.VISIBLE:View.GONE);liveNav.setVisibility(live?View.VISIBLE:View.GONE);
   if(live)liveChip.setText("● LIVE — board ready");
@@ -1115,7 +1139,7 @@ public class MainActivity extends Activity{
     toast("Buttons set (work only if Android exposes them — see Diagnostics)");}).show();
   }).show();
  }
- public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();if(!live){moreTools=c.orientation!=Configuration.ORIENTATION_LANDSCAPE;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);}board.invalidate();}
+ public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();if(!live)applyChrome();board.invalidate();}
  protected void onResume(){super.onResume();
   if(live&&meetLaunched){meetLaunched=false;liveChip.setText("● LIVE — back on board");toast("Back on board — if Meet is sharing, students see this screen");}
  }

@@ -151,6 +151,12 @@ class StudioTools{
   double a=level==1?0.75:level==2?0.55:0.38;
   return prev+(raw-prev)*a;
  }
+ // v2.9 OpenBoard behaviour: stylus writes, finger selects/pans; lasso stays explicit
+ static String effectiveGestureTool(boolean stylus,boolean eraserEnd,String tool){
+  if(eraserEnd)return "eraser";
+  if(stylus&&("select".equals(tool)||"pan".equals(tool)))return "pen";
+  return tool==null?"pen":tool;
+ }
  // v2.7 board types + immediate alignment
  static double boardLineSpacing(String bg,double guideSpacing){
   if(bg==null)return guideSpacing;

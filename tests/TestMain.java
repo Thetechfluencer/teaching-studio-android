@@ -207,6 +207,11 @@ public class TestMain{
   double[] natSlow=StudioTools.stabilizedPoint(0,0,2,0,1);
   check("natural light small move kept",natSlow[0]>=1.4&&natSlow[0]<=2);
   check("natural pressure close",StudioTools.smoothedPressure(0,1,1)==0.75);
+  check("openboard stylus writes over select",StudioTools.effectiveGestureTool(true,false,"select").equals("pen"));
+  check("openboard stylus writes over hand",StudioTools.effectiveGestureTool(true,false,"pan").equals("pen"));
+  check("openboard finger selects",StudioTools.effectiveGestureTool(false,false,"select").equals("select"));
+  check("openboard lasso explicit stylus",StudioTools.effectiveGestureTool(true,false,"lasso").equals("lasso"));
+  check("openboard eraser end erases",StudioTools.effectiveGestureTool(true,true,"pen").equals("eraser"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

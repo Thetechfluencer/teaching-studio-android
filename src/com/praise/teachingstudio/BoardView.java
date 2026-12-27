@@ -24,7 +24,7 @@ class BoardView extends View{
  float splitFrac=0.60f,splitZoom=1f;
  LinkedHashSet<Obj> selection=new LinkedHashSet<>();
  ArrayList<Pt> lasso=null;float hoverX=-1,hoverY=-1;long lastStylusAt=0;boolean stylusDown=false;
- String btn1Action="toggle-eraser",btn2Action="undo";
+ String btn1Action="toggle-eraser",btn2Action="undo";String gestureTool=null; // OpenBoard behaviour: stylus writes, finger selects/pans
  int dragMode=0; // 0 move, 1 resize, 2 rotate
  static final int[] GRAPH_COLORS={Color.rgb(0,105,146),Color.rgb(213,94,0),Color.rgb(0,158,115),Color.rgb(204,121,167),Color.rgb(230,159,0),Color.rgb(86,180,233)};
  BoardView(Context c){super(c);setFocusable(true);setBackgroundColor(Color.WHITE);setContentDescription("Teaching board. Write with pen, stylus or finger. Two fingers pan and zoom.");}
@@ -450,11 +450,17 @@ class BoardView extends View{
    return true;
   }
   float x=wx(sx),y=wy(sy);
-  boolean erasing=tool.equals("eraser")||toolType==MotionEvent.TOOL_TYPE_ERASER;
+  if(action==MotionEvent.ACTION_DOWN){
+   // OpenBoard-style: the Deco pen always writes (or erases with eraser end);
+   // Select/Hand are finger tools, so pen never opens a selection box.
+   gestureTool=StudioTools.effectiveGestureTool(stylus,toolType==MotionEvent.TOOL_TYPE_ERASER,tool);
+  }
+  String gt=gestureTool==null?tool:gestureTool;
+  boolean erasing=gt.equals("eraser")||toolType==MotionEvent.TOOL_TYPE_ERASER;
   if(action==MotionEvent.ACTION_DOWN){
    startWX=x;startWY=y;lastX=sx;lastY=sy;dragMode=0;
-   if(tool.equals("lasso")){lasso=new ArrayList<>();lasso.add(new Pt(x,y,pressure,tilt));}
-   else if(tool.equals("select")){
+   if(gt.equals("lasso")){lasso=new ArrayList<>();lasso.add(new Pt(x,y,pressure,tilt));}
+   else if(gt.equals("select")){
     dragMode=handleAt(x,y);
     if(dragMode==0){
      Obj picked=pick(x,y);
@@ -466,19 +472,19 @@ class BoardView extends View{
     invalidate();
    }
    else if(erasing){selected=null;selection.clear();pushUndo();eraseAt(x,y);}
-   else if(tool.equals("laser")){selected=null;selection.clear();laser.clear();laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
-   else if(isShapeTool()){selected=null;selection.clear();pushUndo();current=new Obj(Obj.SHAPE);current.shape=tool;current.color=color;current.width=strokeWidth;current.alpha=alpha;current.x=x;current.y=y;current.w=1;current.h=1;}
+   else if(gt.equals("laser")){selected=null;selection.clear();laser.clear();laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
+   else if(isShapeTool(gt)){selected=null;selection.clear();pushUndo();current=new Obj(Obj.SHAPE);current.shape=gt;current.color=color;current.width=strokeWidth;current.alpha=alpha;current.x=x;current.y=y;current.w=1;current.h=1;}
    else{selected=null;selection.clear();pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;beginInk(x,y,pressure,tilt);}
   }else if(action==MotionEvent.ACTION_MOVE){
-   if(tool.equals("lasso")&&lasso!=null){lasso.add(new Pt(x,y,pressure,tilt));invalidate();}
-   else if(tool.equals("select")&&selected!=null&&!selected.locked){
+   if(gt.equals("lasso")&&lasso!=null){lasso.add(new Pt(x,y,pressure,tilt));invalidate();}
+   else if(gt.equals("select")&&selected!=null&&!selected.locked){
     if(dragMode==1)resizeSelection(x,y);
     else if(dragMode==2){RectF b=selected.bounds();selected.rot=(float)Math.toDegrees(Math.atan2(y-b.centerY(),x-b.centerX()))+90;}
     else{float dx=x-startWX,dy=y-startWY;for(Obj o:selection)if(!o.locked)o.move(dx,dy);startWX=x;startWY=y;}
     invalidate();
    }
    else if(erasing)eraseAt(x,y);
-   else if(tool.equals("laser")){laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
+   else if(gt.equals("laser")){laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
    else if(current!=null&&current.type==Obj.SHAPE){current.w=x-current.x;current.h=y-current.y;invalidate();}
    else if(current!=null){for(int i=0;i<e.getHistorySize();i++){historicalSamples++;
      float hsx=e.getHistoricalX(i),hsy=e.getHistoricalY(i);if(stylus){hsx=hsx*calibX+calibOffX;hsy=hsy*calibY+calibOffY;}
@@ -486,7 +492,7 @@ class BoardView extends View{
      addInk(hx,hy,e.getHistoricalPressure(i),ht,false);}
    addInk(x,y,pressure,tilt,false);invalidate();}
   }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-   if(tool.equals("lasso")&&lasso!=null){
+   if(gt.equals("lasso")&&lasso!=null){
     selection.clear();selected=null;
     for(Obj o:page().objs){RectF b=o.bounds();if(pointInPolygon(b.centerX(),b.centerY(),lasso)){selection.add(o);selected=o;}}
     if(listener!=null)listener.status(selection.size()+" object(s) selected by lasso");
@@ -497,12 +503,13 @@ class BoardView extends View{
     Obj done=current;current=null;finishInk(done);
     if(done.type==Obj.SHAPE){if(done.w<0){done.x+=done.w;done.w=-done.w;}if(done.h<0){done.y+=done.h;done.h=-done.h;}if(done.w<8&&done.h<8){done.w=260;done.h=180;}}
     page().objs.add(done);selected=null;selection.clear();fire();
-    if(recognizeShapes&&tool.equals("pen")&&done.type==Obj.STROKE&&listener!=null){
+    if(recognizeShapes&&gt.equals("pen")&&done.type==Obj.STROKE&&listener!=null){
      String shape=Analysis.recognize(done.pts);
      if(shape!=null)listener.shapeSuggested(done,shape);
     }
    }
-   if(tool.equals("select")&&selected!=null)fire();
+   if(gt.equals("select")&&selected!=null)fire();
+   gestureTool=null;
    if(erasing)fire();
    invalidate();
   }
@@ -532,8 +539,8 @@ class BoardView extends View{
   return inside;
  }
  float lastDist=0;float dist(MotionEvent e){float dx=e.getX(0)-e.getX(1),dy=e.getY(0)-e.getY(1);return (float)Math.hypot(dx,dy);}
- boolean isShapeTool(){return Arrays.asList("line","arrow","darrow","rect","circle","triangle","axes","numberline","benzene","venn","lens","battery","resistor","diamond","parallelogram","pentagon","hexagon","star","righttriangle","cube","cylinder","cone","sphere","angle","spring","pulley","thermometer","beaker","flask","testtube","atom","magnet","bulb","switch","ammeter","voltmeter","capacitor","ground","parabola","ruler","protractor",
-  "diode","led","motor","generator","transformer","fuse","varresistor","cell","inclined","projectile","wave","longwave","reflection","refraction","concavelens","mirror","heating","energylevels","burette","pipette","cylmeasure","volflask","funnel","sepfunnel","evapdish","crucible","condenser","distillation","filtration","titrationsetup","gascollect","electrolysis","chromatography","histogram","boxplot","piechart","barchart","probtree","bearing","cumfreq","freqpoly","transformation","parallelogram2").contains(tool);}
+ boolean isShapeTool(String t){return Arrays.asList("line","arrow","darrow","rect","circle","triangle","axes","numberline","benzene","venn","lens","battery","resistor","diamond","parallelogram","pentagon","hexagon","star","righttriangle","cube","cylinder","cone","sphere","angle","spring","pulley","thermometer","beaker","flask","testtube","atom","magnet","bulb","switch","ammeter","voltmeter","capacitor","ground","parabola","ruler","protractor",
+  "diode","led","motor","generator","transformer","fuse","varresistor","cell","inclined","projectile","wave","longwave","reflection","refraction","concavelens","mirror","heating","energylevels","burette","pipette","cylmeasure","volflask","funnel","sepfunnel","evapdish","crucible","condenser","distillation","filtration","titrationsetup","gascollect","electrolysis","chromatography","histogram","boxplot","piechart","barchart","probtree","bearing","cumfreq","freqpoly","transformation","parallelogram2").contains(t);}
  Obj pick(float x,float y){for(int i=page().objs.size()-1;i>=0;i--){Obj o=page().objs.get(i);RectF b=o.bounds();b.inset(-24,-24);if(b.contains(x,y))return o;}return null;}
  void eraseAt(float x,float y){
   boolean ch=false;float r=eraserSize/scale;

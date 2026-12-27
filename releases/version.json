@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "2.8",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.8.apk.b64",
-  "sha256": "b16dd53c1e121215e4070230ca94e41a811a3e9e690fe11151855edd094599fe",
-  "notes": "v2.8 natural writing fix: no selection box after writing (Select/Lasso only), auto-align/guides/shape recognition off by default and repaired off on existing installs, light natural stabilization. Writing stays where you put it. 129 tests passed."
+  "versionCode": 13,
+  "versionName": "2.9",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.9.apk.b64",
+  "sha256": "cee0fa6c4a9c81842e1676d6c136aff136b032c828e734dea6616d6d60dfa292",
+  "notes": "v2.9 OpenBoard-style board: opens straight to board with Pen, clean stylus bar, on-board page controls, Deco pen always writes (no selection box), quick colours/sizes, erase annotations/page. 134 tests passed."
 }

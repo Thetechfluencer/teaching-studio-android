@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 export JAVA_HOME="$HOME/workspace/android-tools/jdk17"; export PATH="$JAVA_HOME/bin:$PATH"
 BT="$HOME/workspace/android-tools/sdk/build-tools/35.0.0"
 ANDROID_JAR="$HOME/workspace/android-tools/sdk/platforms/android-35/android.jar"
-OUT="$HOME/workspace/your_files/Teaching-Studio-Android-v2.8.apk"
+OUT="$HOME/workspace/your_files/Teaching-Studio-Android-v2.9.apk"
 if [ ! -f res/mipmap-xxxhdpi/ic_launcher.png ] && [ -f res/mipmap-xxxhdpi/ic_launcher.png.b64 ]; then base64 -d res/mipmap-xxxhdpi/ic_launcher.png.b64 > res/mipmap-xxxhdpi/ic_launcher.png; fi
 rm -rf build; mkdir -p build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
