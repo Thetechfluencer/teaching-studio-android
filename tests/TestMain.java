@@ -232,6 +232,13 @@ public class TestMain{
   check("v31 large scale narrow",StudioTools.largeWritingScale(500)==1.15f);
   check("v31 rail slim canvas large",StudioTools.landscapeCanvasWidthDp(800,StudioTools.primaryBarDp(true))==732);
   check("v31 landscape chrome slim",StudioTools.chromeDp(true,true)==88&&StudioTools.chromeDp(false,true)==0);
+  // v3.2 laptop-like student view
+  check("v32 student view hides chrome",!StudioTools.studentViewShowsChrome(true)&&StudioTools.studentViewShowsChrome(false));
+  check("v32 student exit chip only in student view",StudioTools.studentViewShowsExitChip(true)&&!StudioTools.studentViewShowsExitChip(false));
+  check("v32 timer shows only when running",StudioTools.studentViewShowsTimer(true,true)&&!StudioTools.studentViewShowsTimer(true,false));
+  check("v32 student page label",StudioTools.studentPageLabel(2,5).equals("2 / 5")&&StudioTools.studentPageLabel(9,5).equals("5 / 5"));
+  check("v32 presentation header",StudioTools.presentationHeader("Quadratics","Mathematics","Ada").equals("Quadratics  \u2022  Mathematics  \u2022  Ada"));
+  check("v32 laptop checklist honest",StudioTools.laptopChecklist().contains("Do Not Disturb")&&StudioTools.laptopChecklist().contains("cannot see Meet chat"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

@@ -269,6 +269,28 @@ class StudioTools{
    +"7. To finish: in Meet tap Stop sharing, leave the call, return here and tap Exit in the overlay.\n\n"
    +"Honest Android limits: Teaching Studio cannot start Meet screen sharing, see participants/chat, mute anyone, or capture Meet internal audio. The overlay lives inside Teaching Studio; it does not float over the Meet app. While sharing, students see everything on your screen, including notifications — turn on Do Not Disturb before class.";
  }
+ // v3.2 laptop-like teaching: clean student view decisions (unit tested)
+ static boolean studentViewShowsChrome(boolean studentView){return !studentView;}
+ static boolean studentViewShowsExitChip(boolean studentView){return studentView;}
+ static boolean studentViewShowsTimer(boolean studentView,boolean timerRunning){return timerRunning;}
+ static String studentPageLabel(int page,int total){int t=Math.max(1,total);int p=Math.max(1,Math.min(page,t));return p+" / "+t;}
+ static String presentationHeader(String title,String subject,String student){
+  StringBuilder s=new StringBuilder(clean(title,"Lesson"));
+  if(subject!=null&&!subject.trim().isEmpty())s.append("  •  ").append(subject.trim());
+  if(student!=null&&!student.trim().isEmpty())s.append("  •  ").append(student.trim());
+  return s.toString();
+ }
+ static String laptopChecklist(){
+  return "LAPTOP MODE — TEACH FROM YOUR PHONE LIKE A LAPTOP\n\n"
+   +"1. Turn on Do Not Disturb. Plug in power for a long lesson. Connect the Deco 640 by USB-C OTG.\n"
+   +"2. Open your PDF/slides first if you will teach from them (Laptop mode → Open PDF / slides), or start on the whiteboard. Set a timer if the class is timed.\n"
+   +"3. Tap Laptop mode → Start Laptop mode + Join Meet. The phone stays landscape, writing is large, and Student view hides toolbars, menus and page controls — students see a clean board, like a laptop whiteboard. Only a tiny Show controls chip and page number remain so you can exit.\n"
+   +"4. In Meet join, then Share screen → Start sharing (Android/Meet ask you to confirm; no app can tap that for you). Switch back to Teaching Studio.\n"
+   +"5. Write with the Deco. Rest your palm — palm guard ignores it. Two fingers move/zoom. To change page, colour, timer or record, tap Show controls, make the change, then Student view again.\n"
+   +"6. Recording: Laptop mode → Record lesson records screen + your microphone to Movies/TeachingStudio.\n"
+   +"7. Finish: Stop sharing in Meet, leave, then Show controls → Export to send the lesson PDF to students/parents.\n\n"
+   +"Honest limits: students see your whole phone screen while sharing, including any notification that appears — Do Not Disturb matters. Teaching Studio cannot see Meet chat/participants, mute anyone, start sharing for you, or capture Meet internal audio. A phone screen is smaller than a laptop, so write large and use pages instead of crowding one page.";
+ }
  static String safeFileName(String title,String suffix){
   String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");

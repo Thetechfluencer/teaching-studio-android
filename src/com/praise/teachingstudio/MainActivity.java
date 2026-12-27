@@ -3,12 +3,12 @@ import android.Manifest;import android.app.*;import android.content.*;import and
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
  BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true,landscapeOnly=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
- boolean dark=true,live=false,focusMode=false;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
+ boolean dark=true,live=false,focusMode=false,studentView=false,laptopMode=false;Button studentExitBtn;TextView studentPageChip;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=15;static final String VERSION_NAME="3.1";
+ static final int VERSION_CODE=16;static final String VERSION_NAME="3.2";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -97,6 +97,11 @@ public class MainActivity extends Activity{
   liveOverlayBtn(pageNav,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.selected=null;board.selection.clear();board.invalidate();updateLabels();scheduleSave();}});
   liveOverlayBtn(pageNav,"+ Page",v->{board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;board.selected=null;board.selection.clear();setTool("pen");board.invalidate();updateLabels();scheduleSave();toast("New page — write");});
   FrameLayout.LayoutParams plp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);plp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(pageNav,plp);
+  // v3.2 Student View: only a tiny Show chip + discreet page label remain on the shared screen.
+  studentExitBtn=new Button(this);studentExitBtn.setText("Show controls");studentExitBtn.setAllCaps(false);studentExitBtn.setTextSize(11);studentExitBtn.setTextColor(Color.WHITE);studentExitBtn.setBackground(chip(Color.argb(150,13,27,48)));studentExitBtn.setPadding(dp(10),0,dp(10),0);studentExitBtn.setVisibility(View.GONE);studentExitBtn.setContentDescription("Exit student view and show controls");studentExitBtn.setOnClickListener(v->setStudentView(false));
+  FrameLayout.LayoutParams selp=new FrameLayout.LayoutParams(-2,dp(36),Gravity.TOP|Gravity.END);selp.setMargins(dp(6),dp(6),dp(6),dp(6));boardFrame.addView(studentExitBtn,selp);
+  studentPageChip=new TextView(this);studentPageChip.setTextSize(11);studentPageChip.setTextColor(Color.argb(200,255,255,255));studentPageChip.setBackground(chip(Color.argb(130,13,27,48)));studentPageChip.setPadding(dp(8),dp(3),dp(8),dp(3));studentPageChip.setVisibility(View.GONE);
+  FrameLayout.LayoutParams spcp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);spcp.setMargins(dp(6),dp(6),dp(6),dp(6));boardFrame.addView(studentPageChip,spcp);
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
@@ -124,6 +129,8 @@ public class MainActivity extends Activity{
   btn(topBar,"Slides",v->pickFile(REQ_SLIDES,"*/*"));
   btn(topBar,"Image",v->pickFile(REQ_IMAGE,"image/*"));
   btn(topBar,"Record",v->recordDialog());
+  btn(topBar,"Laptop mode",v->laptopModeDialog());
+  btn(topBar,"Student view",v->setStudentView(true));
   btn(topBar,"LIVE Meet",v->liveDialog());
   btn(topBar,"Export",v->exportDialog());
   btn(topBar,"Tools",v->toolsDialog());
@@ -174,15 +181,18 @@ public class MainActivity extends Activity{
   homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
   TextView h=new TextView(this);h.setText("Professional Teaching Studio v"+VERSION_NAME+"\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
   TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
-  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"One-tap Google Meet teaching mode","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Worked example scaffold","worked"},{"Misconception / exam trap card","trap"},{"Random student picker — fair, no repeats","picker"},{"Exit ticket","exit"},{"Answer cover — hide then reveal","cover"},{"Lesson summary for parent / WhatsApp","summary"},{"Lesson checklist","checklist"},{"Mark-scheme feedback card","feedback"},{"Support + challenge card","support"},{"Key words / vocabulary card","vocab"},{"Score calculator & next step","score"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
+  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Laptop mode — clean student view like a laptop board","laptop"},{"Student view — hide all controls","student"},{"One-tap Google Meet teaching mode","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Worked example scaffold","worked"},{"Misconception / exam trap card","trap"},{"Random student picker — fair, no repeats","picker"},{"Exit ticket","exit"},{"Answer cover — hide then reveal","cover"},{"Lesson summary for parent / WhatsApp","summary"},{"Lesson checklist","checklist"},{"Mark-scheme feedback card","feedback"},{"Support + challenge card","support"},{"Key words / vocabulary card","vocab"},{"Score calculator & next step","score"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
   for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
-   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;case "score":scoreDialog();break;case "help":helpDialog();break;}});}
+   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "laptop":laptopModeDialog();break;case "student":setStudentView(true);break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;case "score":scoreDialog();break;case "help":helpDialog();break;}});}
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);boardFrame.addView(homePanel,lp);
  }
  void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
  void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
- void applyChrome(){ // OpenBoard clean board: only stylus bar + page controls; More reveals everything
+ void applyChrome(){ // OpenBoard clean board; Student View hides everything students should not see
+  if(studentView){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.VISIBLE);if(studentPageChip!=null)studentPageChip.setVisibility(View.VISIBLE);return;}
+  if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);
+  if(primaryBar!=null)primaryBar.setVisibility(View.VISIBLE);
   int vis=moreTools?View.VISIBLE:View.GONE;
   if(topScroll!=null)topScroll.setVisibility(vis);
   if(titleRow!=null)titleRow.setVisibility(isLandscape()?View.GONE:vis);
@@ -197,7 +207,7 @@ public class MainActivity extends Activity{
    if(moreTools){moreTools=false;applyChrome();} // writing collapses extra chrome: canvas maximises
    if(autoHideOverlays){if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null&&live)liveNav.setVisibility(View.GONE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.GONE);}
   }else if(autoHideOverlays){
-   overlayRestore=()->{if(pageNav!=null)pageNav.setVisibility(View.VISIBLE);if(liveNav!=null&&live)liveNav.setVisibility(View.VISIBLE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.VISIBLE);};
+   overlayRestore=()->{if(studentView)return;if(pageNav!=null)pageNav.setVisibility(View.VISIBLE);if(liveNav!=null&&live)liveNav.setVisibility(View.VISIBLE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.VISIBLE);};
    handler.postDelayed(overlayRestore,900);
   }
  }
@@ -251,7 +261,7 @@ public class MainActivity extends Activity{
   if(!t.equals("select")&&!t.equals("lasso")){board.selected=null;board.selection.clear();board.invalidate();}
   currentTool=t;refreshToolButtons();prefs().edit().putString("tool",t).putFloat("size",board.strokeWidth).apply();showHome(false);
  }
- void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");if(livePageLabel!=null)livePageLabel.setText((board.lesson.current+1)+"/"+board.lesson.pages.size());if(pageNavLabel!=null)pageNavLabel.setText((board.lesson.current+1)+" / "+board.lesson.pages.size());}
+ void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");if(livePageLabel!=null)livePageLabel.setText((board.lesson.current+1)+"/"+board.lesson.pages.size());if(pageNavLabel!=null)pageNavLabel.setText((board.lesson.current+1)+" / "+board.lesson.pages.size());if(studentPageChip!=null)studentPageChip.setText(StudioTools.studentPageLabel(board.lesson.current+1,board.lesson.pages.size()));}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void insertWelcome(){board.insertText("Welcome, Praise\nConnect Deco 640 by USB-C OTG and write here.",44);board.undoStack.clear();}
  void scheduleSave(){if(autosave!=null)handler.removeCallbacks(autosave);autosave=this::saveLesson;handler.postDelayed(autosave,700);}
@@ -609,6 +619,7 @@ public class MainActivity extends Activity{
    .setNegativeButton("Cancel",null).show();
  }
  void setFocusMode(boolean on){
+  if(on&&studentView)setStudentView(false);
   focusMode=on;showHome(false);
   if(on){topScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);}else applyChrome();focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
   if(on)toast("Exam Focus Mode — Pen, Eraser, Colour, Undo, Redo and More stay visible");
@@ -936,10 +947,53 @@ public class MainActivity extends Activity{
   toast("Recording started — return to board and teach");
  }
  void setLive(boolean on){
-  if(live){topScroll.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);}else applyChrome();
-  liveChip.setVisibility(live?View.VISIBLE:View.GONE);liveNav.setVisibility(live?View.VISIBLE:View.GONE);
+  live=on;
+  if(studentView){applyChrome();}
+  else if(live){topScroll.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);liveChip.setVisibility(View.VISIBLE);liveNav.setVisibility(View.VISIBLE);}
+  else{liveChip.setVisibility(View.GONE);liveNav.setVisibility(View.GONE);applyChrome();}
   if(live)liveChip.setText("● LIVE — board ready");
   showHome(false);updateLabels();
+ }
+ void setStudentView(boolean on){
+  studentView=on;showHome(false);
+  if(on){moreTools=false;board.selected=null;board.selection.clear();board.invalidate();}
+  applyChrome();applyImmersive();updateLabels();
+  toast(on?"Student view — clean board. Tap Show controls (top right) to exit":"Controls shown");
+ }
+ void startLaptopMode(boolean joinMeet){
+  laptopMode=true;landscapeOnly=true;fullScreenWriting=true;autoHideOverlays=true;board.palmGuard=true;board.palmReject=true;
+  prefs().edit().putBoolean("landscapeOnly",true).putBoolean("fullScreenWriting",true).putBoolean("autoHideOverlays",true).putBoolean("palmGuard",true).putBoolean("palmReject",true).apply();
+  applyOrientationRequest();applyOrientationLayout();
+  String bg=board.page().bg;
+  if(bg.equals("white")||bg.equals("unruled")){applyBoard(board.page(),"whiteboard");if(board.color==Color.WHITE)board.color=Color.BLACK;}
+  int lw=Math.max(getResources().getConfiguration().screenWidthDp,getResources().getConfiguration().screenHeightDp);
+  board.largeWritingView(StudioTools.largeWritingScale(lw));setTool("pen");live=true;
+  if(joinMeet){
+   String saved=prefs().getString("meetLink","");
+   setStudentView(true);
+   if(saved!=null&&!saved.isEmpty())launchMeet(saved);
+   else{setStudentView(false);liveDialog();}
+  }else{
+   setStudentView(true);
+   toast("Laptop mode — share this clean board in Meet. Show controls exits.");
+  }
+  scheduleSave();updateLabels();
+ }
+ void laptopModeDialog(){
+  String[] acts={"Start Laptop mode — clean student view","Start Laptop mode + Join Meet","Open PDF / slides first","Set lesson timer first","Record lesson","Pages — add / reorder","Board type — white, dark, ruled, graph","Student view only — hide controls","Laptop checklist & honest limits"};
+  new AlertDialog.Builder(this).setTitle("Laptop mode — teach like a laptop").setItems(acts,(d,w)->{
+   switch(w){
+    case 0:startLaptopMode(false);break;
+    case 1:startLaptopMode(true);break;
+    case 2:pickFile(REQ_SLIDES,"*/*");break;
+    case 3:timerDialog();break;
+    case 4:recordDialog();break;
+    case 5:pagesDialog();break;
+    case 6:backgroundDialog();break;
+    case 7:setStudentView(true);break;
+    default:new AlertDialog.Builder(this).setTitle("Laptop checklist").setMessage(StudioTools.laptopChecklist()).setPositiveButton("Start Laptop mode",(dd,ww)->startLaptopMode(false)).setNegativeButton("Close",null).show();
+   }
+  }).show();
  }
  void launchMeet(String canonicalUrl){
   String url=StudioTools.normalizeMeetInput(canonicalUrl);
@@ -1136,6 +1190,8 @@ public class MainActivity extends Activity{
    "Auto-hide page controls while writing: "+(autoHideOverlays?"On":"Off"),
    "Palm guard (bottom/edge finger rest ignored, Deco still writes): "+(board.palmGuard?"On":"Off"),
    "Landscape only — large writing board: "+(landscapeOnly?"On (recommended)":"Off — rotate freely"),
+   "Laptop mode — clean student view, large board",
+   "Student view — hide all controls: "+(studentView?"On":"Off"),
    "Help & guides (offline)",
    "About & limitations"};
   new AlertDialog.Builder(this).setTitle("Settings").setItems(acts,(d,w)->{
@@ -1169,7 +1225,9 @@ public class MainActivity extends Activity{
     case 24:autoHideOverlays=!autoHideOverlays;prefs().edit().putBoolean("autoHideOverlays",autoHideOverlays).apply();toast(autoHideOverlays?"Page controls hide while you write":"Page controls stay visible");break;
     case 25:board.palmGuard=!board.palmGuard;prefs().edit().putBoolean("palmGuard",board.palmGuard).apply();toast(board.palmGuard?"Palm guard on — rest your palm, Deco still writes":"Palm guard off");break;
     case 26:landscapeOnly=!landscapeOnly;prefs().edit().putBoolean("landscapeOnly",landscapeOnly).apply();applyOrientationRequest();toast(landscapeOnly?"Landscape only — large writing board":"Rotation free — turn phone sideways for large writing");break;
-    case 27:helpDialog();break;
+    case 27:laptopModeDialog();break;
+    case 28:setStudentView(!studentView);break;
+    case 29:helpDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
    }}).show();
  }
@@ -1574,7 +1632,7 @@ public class MainActivity extends Activity{
    }catch(Exception e){handler.post(()->toast("Update download failed: "+e.getMessage()));}
   }).start();
  }
- public void onBackPressed(){if(focusMode)setFocusMode(false);else if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
+ public void onBackPressed(){if(studentView)setStudentView(false);else if(focusMode)setFocusMode(false);else if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
  // ---------- v2.0 additions ----------
  void balancerDialog(){
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));
@@ -1685,7 +1743,7 @@ public class MainActivity extends Activity{
  }
  void helpDialog(){
   String[] topics={"Getting started","Toolbar guide","Stylus (Deco 640) setup","Selection, lasso & grouping","PDF annotation guide",
-   "Recording guide","Google Meet teaching guide","Question import format","Keyboard shortcuts","Backup & recovery","Troubleshooting","Offline usage & version"};
+   "Recording guide","Laptop mode & Student view","Google Meet teaching guide","Question import format","Keyboard shortcuts","Backup & recovery","Troubleshooting","Offline usage & version"};
   new AlertDialog.Builder(this).setTitle("Help & guides (offline)").setItems(topics,(d,w)->{
    String body;
    switch(w){
@@ -1695,11 +1753,12 @@ public class MainActivity extends Activity{
     case 3:body="Select tool: tap an object to move it; drag the bottom-right handle to resize, top handle to rotate. Lasso tool: draw around objects to multi-select, then Selection menu for group/ungroup, align, distribute, duplicate, lock and layer order. Grouped objects select together.";break;
     case 4:body="PDF (top bar) imports pages as board pages you write over. PDF studio: thumbnails, text search (only if the PDF has a text layer — scanned PDFs do not), bookmarks, rotate, reorder, delete, export all or selected pages, share the original PDF. Slides: PDF/images import exactly; PPTX imports editable slide text only (layout/images not preserved — export to PDF for exact slides).";break;
     case 5:body="Record → choose preset (Low 480p / Standard 720p / High 1080p), Start, allow Android's screen-capture prompt. Pause/Resume/Stop from Record; MP4 saves to Movies/TeachingStudio with microphone audio. Meet/Zoom internal audio is NOT captured — your microphone is. Voice notes are separate short M4A clips attached to lesson+page, with rename, speed, seek and export.";break;
-    case 6:body=StudioTools.meetShareGuide();break;
-    case 7:body="Question bank → Import my questions. Three formats:\n\nJSON: [{\"subject\":\"Mathematics\",\"exam\":\"WAEC-style\",\"topic\":\"Algebra\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":4,\"question\":\"...\",\"solution\":\"...\"}]\n\nCSV columns: subject,exam,topic,difficulty,type,marks,question,solution (quote fields containing commas; header row optional).\n\nText blocks separated by a blank line:\nSubject: Physics\nExam: JAMB-style\nTopic: Waves\nDifficulty: Easy\nMarks: 2\nQ: ...\nA: ...\n\nImported questions are yours to edit/delete and favourite. Built-in questions are original practice in exam style, not official past questions.";break;
-    case 8:body="Ctrl+Z undo • Ctrl+Y redo • Ctrl+S save • Ctrl+T timer • P pen • E eraser • S select • L laser • F fit • +/− zoom. Stylus buttons are configurable in Settings (where Android exposes them).";break;
-    case 9:body="Autosave writes a verified temporary file, keeps the previous save as a .bak backup, then replaces the lesson — an interrupted save cannot corrupt the last good copy, and loading falls back to the backup automatically. Export → Backup lesson file shares a portable .teachingstudio file; Import lesson backup restores it (TS1, TS2 and TS3 formats all open). Keep the app signing keystore safe: updates must use the same key to install over this app and keep lessons.";break;
-    case 10:body="• Pen/eraser not visible: they are fixed in the side rail (landscape) or bottom bar; tap More for extra tools. The app opens in landscape for large writing — Settings can release rotation.\n• Deco not detected: reseat OTG adapter, try the other cable direction, reopen Deco 640 setup.\n• Ink offset: Diagnostics → Calibration (saved per orientation).\n• Palm marks: Settings → Palm rejection on, or Stylus-only writing.\n• PDF search finds nothing: that PDF is probably scanned images with no text layer.\n• Update will not install: allow 'install unknown apps' for Teaching Studio once; the download is SHA-256 verified before installing.";break;
+    case 6:body=StudioTools.laptopChecklist();break;
+    case 7:body=StudioTools.meetShareGuide();break;
+    case 8:body="Question bank → Import my questions. Three formats:\n\nJSON: [{\"subject\":\"Mathematics\",\"exam\":\"WAEC-style\",\"topic\":\"Algebra\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":4,\"question\":\"...\",\"solution\":\"...\"}]\n\nCSV columns: subject,exam,topic,difficulty,type,marks,question,solution (quote fields containing commas; header row optional).\n\nText blocks separated by a blank line:\nSubject: Physics\nExam: JAMB-style\nTopic: Waves\nDifficulty: Easy\nMarks: 2\nQ: ...\nA: ...\n\nImported questions are yours to edit/delete and favourite. Built-in questions are original practice in exam style, not official past questions.";break;
+    case 9:body="Ctrl+Z undo • Ctrl+Y redo • Ctrl+S save • Ctrl+T timer • P pen • E eraser • S select • L laser • F fit • +/− zoom. Stylus buttons are configurable in Settings (where Android exposes them).";break;
+    case 10:body="Autosave writes a verified temporary file, keeps the previous save as a .bak backup, then replaces the lesson — an interrupted save cannot corrupt the last good copy, and loading falls back to the backup automatically. Export → Backup lesson file shares a portable .teachingstudio file; Import lesson backup restores it (TS1, TS2 and TS3 formats all open). Keep the app signing keystore safe: updates must use the same key to install over this app and keep lessons.";break;
+    case 11:body="• Pen/eraser not visible: they are fixed in the side rail (landscape) or bottom bar; tap More for extra tools. The app opens in landscape for large writing — Settings can release rotation.\n• Deco not detected: reseat OTG adapter, try the other cable direction, reopen Deco 640 setup.\n• Ink offset: Diagnostics → Calibration (saved per orientation).\n• Palm marks: Settings → Palm rejection on, or Stylus-only writing.\n• PDF search finds nothing: that PDF is probably scanned images with no text layer.\n• Update will not install: allow 'install unknown apps' for Teaching Studio once; the download is SHA-256 verified before installing.";break;
     default:body="Teaching Studio v"+VERSION_NAME+" (versionCode "+VERSION_CODE+"), package com.praise.teachingstudio. Offline-first: writing, tools, formulae, questions, PDF annotation/export, timers, voice notes and recording work without internet. Internet is only for update checks and sharing. No account, no subscription, no tracking.";
    }
    new AlertDialog.Builder(this).setTitle(topics[w]).setMessage(body).setPositiveButton("OK",null).show();

@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "3.1",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.1.apk.b64",
-  "sha256": "def0d4f8d4c1ded64a40d8f55e52f8497c062eddc2b1787ed07a5b31dfd867b6",
-  "notes": "v3.1 landscape large writing: opens forced landscape (sensorLandscape, both sides) with slim side rail, large default writing zoom, natural pen, full-screen, palm guard. Settings can release rotation. 152 tests passed."
+  "versionCode": 16,
+  "versionName": "3.2",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.2.apk.b64",
+  "sha256": "994d98da57b567d6fe624357bd8164079d61273e48e909ccd37a4b2b8f026872",
+  "notes": "v3.2 laptop-like teaching: Laptop mode one tap (landscape, large writing, whiteboard, palm guard) plus clean Student view hiding all controls for Meet sharing; PDF/slides, timer, recording, pages one tap away; Live Mode state fixed. 158 tests passed."
 }
