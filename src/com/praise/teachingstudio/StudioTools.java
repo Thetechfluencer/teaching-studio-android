@@ -138,7 +138,7 @@ class StudioTools{
  // v2.5 neat-writing ink math (pure/testable)
  static double stabilizationAlpha(double distance,int level){
   if(level<=0)return 1;
-  double base=level==1?0.55:level==2?0.38:0.26;
+  double base=level==1?0.75:level==2?0.55:0.38;
   // Slow/small movements get most jitter removal; fast writing follows the pen closely.
   return Math.max(base,Math.min(0.92,base+distance/55.0));
  }
@@ -148,7 +148,7 @@ class StudioTools{
  }
  static double smoothedPressure(double prev,double raw,int level){
   if(level<=0)return raw;
-  double a=level==1?0.55:level==2?0.38:0.28;
+  double a=level==1?0.75:level==2?0.55:0.38;
   return prev+(raw-prev)*a;
  }
  // v2.7 board types + immediate alignment

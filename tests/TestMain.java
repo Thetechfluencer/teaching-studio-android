@@ -171,7 +171,7 @@ public class TestMain{
   double[] stabFast=StudioTools.stabilizedPoint(0,0,100,0,2);
   check("stabilization follows fast pen",stabFast[0]>85);
   check("stabilization off raw",StudioTools.stabilizedPoint(0,0,7,9,0)[0]==7);
-  check("pressure smoothed",StudioTools.smoothedPressure(0,1,2)>0.3&&StudioTools.smoothedPressure(0,1,2)<0.45);
+  check("pressure smoothed",StudioTools.smoothedPressure(0,1,2)>0.5&&StudioTools.smoothedPressure(0,1,2)<0.6);
   check("baseline snap near",StudioTools.snapShift(58,64,18)==6);
   check("baseline snap far none",StudioTools.snapShift(40,64,18)==0);
   java.util.ArrayList<Pt> jitter=new java.util.ArrayList<>();
@@ -201,6 +201,12 @@ public class TestMain{
   check("immediate align down",StudioTools.immediateAlignShift(70,56)==-14);
   check("immediate align up",StudioTools.immediateAlignShift(40,56)==16);
   check("immediate align exact",StudioTools.immediateAlignShift(112,56)==0);
+  // v2.8 natural writing: light stabilization follows pen closely, no laggy restructure
+  double[] nat=StudioTools.stabilizedPoint(0,0,10,0,1);
+  check("natural light follows pen",nat[0]>=7.5&&nat[0]<=10);
+  double[] natSlow=StudioTools.stabilizedPoint(0,0,2,0,1);
+  check("natural light small move kept",natSlow[0]>=1.4&&natSlow[0]<=2);
+  check("natural pressure close",StudioTools.smoothedPressure(0,1,1)==0.75);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

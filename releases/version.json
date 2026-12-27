@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "2.7",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.7.apk.b64",
-  "sha256": "dfa9bb2ccbc573240cb75499a68089e72938a2e93e02dd9fac3551094fdb9aab",
-  "notes": "v2.7 board types: ruled, unruled, dark, whiteboard, graph, dotted, isometric, music staff, exam paper and more, quick switch, apply to all pages. Writing auto-aligns immediately to lines and margin when pen lifts; Align now fixes a page. 126 tests passed."
+  "versionCode": 12,
+  "versionName": "2.8",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.8.apk.b64",
+  "sha256": "b16dd53c1e121215e4070230ca94e41a811a3e9e690fe11151855edd094599fe",
+  "notes": "v2.8 natural writing fix: no selection box after writing (Select/Lasso only), auto-align/guides/shape recognition off by default and repaired off on existing installs, light natural stabilization. Writing stays where you put it. 129 tests passed."
 }

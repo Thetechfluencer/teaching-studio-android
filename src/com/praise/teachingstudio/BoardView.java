@@ -15,7 +15,7 @@ class BoardView extends View{
  boolean palmReject=true,stylusOnly=false,recognizeShapes=false,highContrast=false;
  boolean tiltOn=true,predictionOn=true;String decoProfile="best";
  // v2.5 neat writing: adaptive stabilization + handwriting guides
- int stabilization=2;boolean guidesOn=true,baselineSnap=true;float guideSpacing=64,marginX=80;
+ int stabilization=1;boolean guidesOn=false,baselineSnap=false;float guideSpacing=64,marginX=80;
  float inkX=0,inkY=0,inkP=1,inkT=0;boolean inkActive=false;
  // Live Deco/input quality evidence (real Android events only; never simulated)
  long inputSamples=0,historicalSamples=0,hoverSamples=0,buttonEvents=0,eraserEvents=0,fingerRejected=0;
@@ -83,9 +83,11 @@ class BoardView extends View{
     double[] q=StudioTools.predictedPoint(a.x,a.y,b.x,b.y,18/scale);
     paint.setStyle(Paint.Style.STROKE);paint.setColor(current.color);paint.setAlpha(110);paint.setStrokeCap(Paint.Cap.ROUND);
     paint.setStrokeWidth(pressureWidth(current.width,b.p,b.t));c.drawLine(b.x,b.y,(float)q[0],(float)q[1],paint);paint.setAlpha(255);}}
-  // selection outlines
-  for(Obj o:selection)drawSelection(c,o,o==selected);
-  if(selected!=null&&!selection.contains(selected))drawSelection(c,selected,true);
+  // Selection box only while explicitly using Select/Lasso — never while writing.
+  if(tool.equals("select")||tool.equals("lasso")){
+   for(Obj o:selection)drawSelection(c,o,o==selected);
+   if(selected!=null&&!selection.contains(selected))drawSelection(c,selected,true);
+  }
   if(lasso!=null&&lasso.size()>1){paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.rgb(0,150,136));paint.setStrokeWidth(2/scale);paint.setAlpha(255);
    Path path=new Path();path.moveTo(lasso.get(0).x,lasso.get(0).y);for(Pt q:lasso)path.lineTo(q.x,q.y);path.close();c.drawPath(path,paint);}
   if(!laser.isEmpty()&&System.currentTimeMillis()-laserAt<2500){paint.setStyle(Paint.Style.STROKE);paint.setColor(Color.RED);paint.setStrokeWidth(6);paint.setAlpha(220);paint.setStrokeCap(Paint.Cap.ROUND);for(int i=1;i<laser.size();i++)c.drawLine(laser.get(i-1).x,laser.get(i-1).y,laser.get(i).x,laser.get(i).y,paint);if(!laser.isEmpty()){paint.setStyle(Paint.Style.FILL);Pt q=laser.get(laser.size()-1);c.drawCircle(q.x,q.y,10,paint);}postInvalidateDelayed(400);}
@@ -142,8 +144,8 @@ class BoardView extends View{
   if(current==null||current.pts.isEmpty())return;
   if(!inkActive){inkX=current.pts.get(current.pts.size()-1).x;inkY=current.pts.get(current.pts.size()-1).y;inkP=rawP;inkT=rawT;inkActive=true;}
   double[] s=StudioTools.stabilizedPoint(inkX,inkY,rawX,rawY,stabilization);
-  float x=force?(float)(s[0]+(rawX-s[0])*0.65):(float)s[0];
-  float y=force?(float)(s[1]+(rawY-s[1])*0.65):(float)s[1];
+  float x=force?rawX:(float)s[0];
+  float y=force?rawY:(float)s[1];
   inkX=x;inkY=y;
   inkP=(float)StudioTools.smoothedPressure(inkP,rawP,stabilization);
   inkT=(float)StudioTools.smoothedPressure(inkT,rawT,stabilization);
@@ -163,7 +165,7 @@ class BoardView extends View{
   inkActive=false;
   if(done.type!=Obj.STROKE||done.pts.size()<2)return;
   // Remove near-collinear jitter points, keep real corners (exam symbols stay exact).
-  done.pts=StudioTools.simplifyStroke(done.pts,stabilization>=2?1.1:0.6);
+  done.pts=StudioTools.simplifyStroke(done.pts,stabilization>=3?0.8:0.35);
   if(baselineSnap&&done.pts.size()>=2)alignStroke(done,page().bg);
  }
  // Immediate alignment: as soon as the pen lifts, the whole stroke (shape
@@ -463,10 +465,10 @@ class BoardView extends View{
     if(selected!=null&&!selected.locked)pushUndo();
     invalidate();
    }
-   else if(erasing){pushUndo();eraseAt(x,y);}
-   else if(tool.equals("laser")){laser.clear();laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
-   else if(isShapeTool()){pushUndo();current=new Obj(Obj.SHAPE);current.shape=tool;current.color=color;current.width=strokeWidth;current.alpha=alpha;current.x=x;current.y=y;current.w=1;current.h=1;}
-   else{pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;beginInk(x,y,pressure,tilt);}
+   else if(erasing){selected=null;selection.clear();pushUndo();eraseAt(x,y);}
+   else if(tool.equals("laser")){selected=null;selection.clear();laser.clear();laser.add(new Pt(x,y,pressure,tilt));laserAt=System.currentTimeMillis();invalidate();}
+   else if(isShapeTool()){selected=null;selection.clear();pushUndo();current=new Obj(Obj.SHAPE);current.shape=tool;current.color=color;current.width=strokeWidth;current.alpha=alpha;current.x=x;current.y=y;current.w=1;current.h=1;}
+   else{selected=null;selection.clear();pushUndo();current=new Obj(Obj.STROKE);current.color=color;current.width=strokeWidth;current.alpha=alpha;beginInk(x,y,pressure,tilt);}
   }else if(action==MotionEvent.ACTION_MOVE){
    if(tool.equals("lasso")&&lasso!=null){lasso.add(new Pt(x,y,pressure,tilt));invalidate();}
    else if(tool.equals("select")&&selected!=null&&!selected.locked){
@@ -494,8 +496,8 @@ class BoardView extends View{
     if(current.type==Obj.STROKE)addInk(x,y,pressure,tilt,true);
     Obj done=current;current=null;finishInk(done);
     if(done.type==Obj.SHAPE){if(done.w<0){done.x+=done.w;done.w=-done.w;}if(done.h<0){done.y+=done.h;done.h=-done.h;}if(done.w<8&&done.h<8){done.w=260;done.h=180;}}
-    page().objs.add(done);selected=done;selection.clear();selection.add(done);fire();
-    if(recognizeShapes&&done.type==Obj.STROKE&&listener!=null){
+    page().objs.add(done);selected=null;selection.clear();fire();
+    if(recognizeShapes&&tool.equals("pen")&&done.type==Obj.STROKE&&listener!=null){
      String shape=Analysis.recognize(done.pts);
      if(shape!=null)listener.shapeSuggested(done,shape);
     }

@@ -8,7 +8,7 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=11;static final String VERSION_NAME="2.7";
+ static final int VERSION_CODE=12;static final String VERSION_NAME="2.8";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -42,8 +42,19 @@ public class MainActivity extends Activity{
   board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
   board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
   board.tiltOn=prefs().getBoolean("tiltOn",true);board.predictionOn=prefs().getBoolean("predictionOn",true);board.decoProfile=prefs().getString("decoProfile","best");
-  board.stabilization=prefs().getInt("stabilization",2);board.guidesOn=prefs().getBoolean("guidesOn",true);board.baselineSnap=prefs().getBoolean("baselineSnap",true);board.guideSpacing=prefs().getFloat("guideSpacing",64);
+  board.stabilization=prefs().getInt("stabilization",1);board.guidesOn=prefs().getBoolean("guidesOn",false);board.baselineSnap=prefs().getBoolean("baselineSnap",false);board.guideSpacing=prefs().getFloat("guideSpacing",64);
   board.splitFrac=prefs().getFloat("splitFrac",0.60f);board.splitZoom=prefs().getFloat("splitZoom",1f);board.btn1Action=prefs().getString("btn1","toggle-eraser");board.btn2Action=prefs().getString("btn2","undo");
+  // v2.8 one-time natural-writing repair: Praise's screenshot showed the
+  // selection box + auto-align restructuring writing. Force the interfering
+  // helpers off once (he can re-enable any in Settings afterwards).
+  if(!prefs().getBoolean("naturalWritingV28",false)){
+   board.recognizeShapes=false;board.baselineSnap=false;board.guidesOn=false;
+   if(board.stabilization>1)board.stabilization=1;
+   board.selected=null;board.selection.clear();
+   prefs().edit().putBoolean("naturalWritingV28",true).putBoolean("recognize",false)
+    .putBoolean("baselineSnap",false).putBoolean("guidesOn",false)
+    .putInt("stabilization",board.stabilization).putString("tool","pen").apply();
+  }
   Expr.degMode=prefs().getBoolean("degMode",false);highContrast=prefs().getBoolean("highContrast",false);compactBar=prefs().getBoolean("compactBar",false);leftHanded=prefs().getBoolean("leftHanded",false);board.highContrast=highContrast;
   loadCalibration();loadCustomQuestions();
   timerView=new TextView(this);timerView.setTextSize(30);timerView.setTypeface(Typeface.DEFAULT_BOLD);timerView.setTextColor(Color.WHITE);timerView.setBackground(chip(Color.argb(220,13,27,48)));timerView.setPadding(dp(16),dp(6),dp(16),dp(6));timerView.setVisibility(View.GONE);
@@ -164,6 +175,7 @@ public class MainActivity extends Activity{
   else if(t.equals("pencil")){board.strokeWidth=3;board.alpha=0.75f;}
   else if(t.equals("brush")){board.strokeWidth=14;board.alpha=0.85f;}
   else if(t.equals("pen")){board.strokeWidth=prefs().getFloat("penSize",5);board.alpha=1;}
+  if(!t.equals("select")&&!t.equals("lasso")){board.selected=null;board.selection.clear();board.invalidate();}
   currentTool=t;refreshToolButtons();prefs().edit().putString("tool",t).putFloat("size",board.strokeWidth).apply();showHome(false);
  }
  void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");if(livePageLabel!=null)livePageLabel.setText((board.lesson.current+1)+"/"+board.lesson.pages.size());}
@@ -369,7 +381,7 @@ public class MainActivity extends Activity{
     boolean darkBoard=board.pageIsDark(board.page());
     if(darkBoard&&board.color==Color.BLACK)board.color=Color.WHITE;
     if(!darkBoard&&board.color==Color.WHITE)board.color=Color.BLACK;
-    refreshToolButtons();toast(StudioTools.boardLabel(keys[w])+" — writing auto-aligns to the lines");}
+    refreshToolButtons();toast(StudioTools.boardLabel(keys[w])+" board — writing stays where you put it");}
    board.invalidate();scheduleSave();updateLabels();
   }).show();
  }
@@ -971,18 +983,18 @@ public class MainActivity extends Activity{
  }
  void applyDecoProfile(String profile){
   board.decoProfile=profile;board.pressureOn=true;board.palmReject=true;board.predictionOn=true;
-  if(profile.equals("exam")){board.pressureCurve="firm";board.smoothing=1;board.tiltOn=false;board.stylusOnly=false;board.stabilization=2;board.guidesOn=true;board.baselineSnap=true;}
+  if(profile.equals("exam")){board.pressureCurve="firm";board.smoothing=1;board.tiltOn=false;board.stylusOnly=false;board.stabilization=1;board.guidesOn=false;board.baselineSnap=false;}
   else if(profile.equals("sketch")){board.pressureCurve="soft";board.smoothing=2;board.tiltOn=true;board.stylusOnly=false;board.stabilization=3;board.guidesOn=false;board.baselineSnap=false;}
-  else if(profile.equals("stylus-only")){board.pressureCurve="natural";board.smoothing=1;board.tiltOn=true;board.stylusOnly=true;board.stabilization=2;board.guidesOn=true;board.baselineSnap=true;}
-  else{board.decoProfile="best";board.pressureCurve="natural";board.smoothing=1;board.tiltOn=true;board.stylusOnly=false;board.stabilization=2;board.guidesOn=true;board.baselineSnap=true;}
+  else if(profile.equals("stylus-only")){board.pressureCurve="natural";board.smoothing=1;board.tiltOn=true;board.stylusOnly=true;board.stabilization=1;board.guidesOn=false;board.baselineSnap=false;}
+  else{board.decoProfile="best";board.pressureCurve="natural";board.smoothing=1;board.tiltOn=true;board.stylusOnly=false;board.stabilization=1;board.guidesOn=false;board.baselineSnap=false;}
   prefs().edit().putString("decoProfile",board.decoProfile).putBoolean("pressure",true).putString("pressureCurve",board.pressureCurve)
    .putInt("smoothing",board.smoothing).putBoolean("palmReject",true).putBoolean("stylusOnly",board.stylusOnly)
    .putBoolean("tiltOn",board.tiltOn).putBoolean("predictionOn",true).putInt("stabilization",board.stabilization).putBoolean("guidesOn",board.guidesOn).putBoolean("baselineSnap",board.baselineSnap).apply();
   board.invalidate();toast("Deco 640 profile: "+board.decoProfile);
  }
  void decoProfileDialog(){
-  String[] opts={"Best writing — neat stabilized ink, guides + baseline snap, natural pressure, tilt",
-   "Exam symbols — stabilized exact writing, guides on, firmer pressure, tilt off",
+  String[] opts={"Best writing — natural ink, no selection box, no auto-align, natural pressure, tilt",
+   "Exam symbols — natural exact writing, firmer pressure, tilt off, no auto-align",
    "Sketch / shading — soft pressure, strong smoothing, tilt on",
    "Stylus-only — palm cannot draw; two fingers still pan/zoom"};
   String[] vals={"best","exam","sketch","stylus-only"};
@@ -1032,7 +1044,7 @@ public class MainActivity extends Activity{
    "Eraser: "+board.eraserMode+" mode, size "+Math.round(board.eraserSize),
    "Palm rejection (stylus priority): "+(board.palmReject?"On":"Off"),
    "Stylus-only writing (finger pans only): "+(board.stylusOnly?"On":"Off"),
-   "Shape recognition suggestions: "+(board.recognizeShapes?"On":"Off"),
+   "Shape recognition suggestions (off while writing by default): "+(board.recognizeShapes?"On":"Off"),
    "Stylus buttons: 1="+board.btn1Action+", 2="+board.btn2Action,
    "Calculator angle mode: "+(Expr.degMode?"Degrees":"Radians"),
    "Grid spacing",
@@ -1042,9 +1054,9 @@ public class MainActivity extends Activity{
    "Deco 640 profile: "+board.decoProfile,
    "Tilt ink (broader when pen tilts): "+(board.tiltOn?"On":"Off"),
    "Low-latency ink prediction: "+(board.predictionOn?"On":"Off"),
-   "Writing stabilization: "+(board.stabilization==0?"Off":board.stabilization==1?"Light":board.stabilization==2?"Neat (recommended)":"Extra steady"),
+   "Writing stabilization: "+(board.stabilization==0?"Off":board.stabilization==1?"Light (recommended, natural)":board.stabilization==2?"Neat":"Extra steady"),
    "Handwriting guides (lines + margin): "+(board.guidesOn?"On":"Off"),
-   "Auto-align writing immediately: "+(board.baselineSnap?"On":"Off"),
+   "Auto-align writing when pen lifts (off = writing stays where you put it): "+(board.baselineSnap?"On":"Off"),
    "Guide line spacing: "+Math.round(board.guideSpacing),
    "Help & guides (offline)",
    "About & limitations"};
@@ -1070,10 +1082,10 @@ public class MainActivity extends Activity{
     case 16:decoProfileDialog();break;
     case 17:board.tiltOn=!board.tiltOn;prefs().edit().putBoolean("tiltOn",board.tiltOn).apply();board.invalidate();toast("Tilt ink "+(board.tiltOn?"on":"off"));break;
     case 18:board.predictionOn=!board.predictionOn;prefs().edit().putBoolean("predictionOn",board.predictionOn).apply();board.invalidate();toast("Ink prediction "+(board.predictionOn?"on":"off"));break;
-    case 19:{String[] opts={"Off — raw pen","Light","Neat — steady, not scattered (recommended)","Extra steady — slow careful writing"};
+    case 19:{String[] opts={"Off — raw pen","Light — natural (recommended)","Neat — steadier, more lag","Extra steady — slow careful writing"};
       new AlertDialog.Builder(this).setTitle("Writing stabilization").setItems(opts,(dd,ww)->{board.stabilization=ww;prefs().edit().putInt("stabilization",ww).apply();board.invalidate();toast(opts[ww]);}).show();break;}
     case 20:board.guidesOn=!board.guidesOn;prefs().edit().putBoolean("guidesOn",board.guidesOn).apply();board.invalidate();toast("Handwriting guides "+(board.guidesOn?"on":"off"));break;
-    case 21:board.baselineSnap=!board.baselineSnap;prefs().edit().putBoolean("baselineSnap",board.baselineSnap).apply();board.invalidate();toast("Auto-align "+(board.baselineSnap?"on — writing aligns immediately when pen lifts":"off"));break;
+    case 21:board.baselineSnap=!board.baselineSnap;prefs().edit().putBoolean("baselineSnap",board.baselineSnap).apply();board.invalidate();toast("Auto-align "+(board.baselineSnap?"on — writing moves to lines when pen lifts":"off — writing stays where you put it"));break;
     case 22:{SeekBar s=new SeekBar(this);s.setMax(80);s.setProgress(Math.max(0,(int)board.guideSpacing-40));new AlertDialog.Builder(this).setTitle("Guide line spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.guideSpacing=40+s.getProgress();prefs().edit().putFloat("guideSpacing",board.guideSpacing).apply();board.invalidate();}).show();break;}
     case 23:helpDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
