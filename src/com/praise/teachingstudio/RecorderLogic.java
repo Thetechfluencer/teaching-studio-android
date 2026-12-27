@@ -61,6 +61,13 @@ class RecorderLogic{
  // lesson (a crash/battery death can only ever affect the current part).
  static final long SEGMENT_MS=30L*60L*1000L;
  static boolean tooShort(long elapsedMs){return elapsedMs<1200;}
+ // Voice Isolation (v3.6): Auto uses Android's voice-communication capture
+ // path, which on supported phones applies device echo/noise processing
+ // offline before encoding. Off uses the plain microphone. This is honest
+ // device processing, not guaranteed single-speaker extraction.
+ static final int VOICE_AUTO=0,VOICE_OFF=1;
+ static int audioSourceForVoiceMode(int mode){return mode==VOICE_OFF?1:7;} // MIC / VOICE_COMMUNICATION
+ static String voiceModeLabel(int mode){return mode==VOICE_OFF?"Off (basic recording)":"Auto (voice enhancement)";}
  static String presetLabel(int quality,int fps,boolean hevc,int videoBitrate,int audioBitrate){
   String q=quality<=0?"Native":quality+"p";
   return q+" • "+fps+" fps • "+(hevc?"HEVC":"H.264")+" • ~"+String.format(Locale.US,"%.1f",mbPerMinute(videoBitrate,audioBitrate))+" MB/min";

@@ -263,6 +263,9 @@ public class TestMain{
   check("v34 preset label",RecorderLogic.presetLabel(720,30,false,2500000,128000).contains("720p")&&RecorderLogic.presetLabel(0,30,true,2500000,0).contains("HEVC"));
   check("v35 1080p hevc clear bitrate",RecorderLogic.smartBitrate(2400,1080,30,true)>6000000);
   check("v35 segment 30min",RecorderLogic.SEGMENT_MS==1800000L);
+  check("v36 voice auto source",RecorderLogic.audioSourceForVoiceMode(RecorderLogic.VOICE_AUTO)==7);
+  check("v36 voice off source",RecorderLogic.audioSourceForVoiceMode(RecorderLogic.VOICE_OFF)==1);
+  check("v36 voice labels",RecorderLogic.voiceModeLabel(0).contains("Auto")&&RecorderLogic.voiceModeLabel(1).contains("Off"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

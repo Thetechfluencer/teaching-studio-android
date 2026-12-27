@@ -8,10 +8,10 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=19;static final String VERSION_NAME="3.5";
+ static final int VERSION_CODE=20;static final String VERSION_NAME="3.6";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
- int recordQuality=1080;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192;
+ int recordQuality=1080;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   // v3.1: landscape by default so writing is large; Settings can release it.
@@ -41,7 +41,7 @@ public class MainActivity extends Activity{
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
-  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);
+  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);
   // v3.5 one-time quality-first migration (Praise: recording must not stop,
   // large clear file, efficient codec, no compressor needed afterwards).
   if(!prefs().getBoolean("qualityFirstV35",false)){
@@ -982,6 +982,7 @@ public class MainActivity extends Activity{
    acts.add("Quality: "+(recordQuality<=0?"Native":recordQuality+"p")+" — tap to change");keys.add("quality");
    acts.add("Frame rate: "+recFps+" fps — tap to change");keys.add("fps");
    acts.add("Microphone: "+(recMic?"ON ("+recAudioKbps+" kbps)":"OFF")+" — tap to change");keys.add("mic");
+   acts.add("Voice Isolation: "+RecorderLogic.voiceModeLabel(recVoiceMode)+" — tap to change");keys.add("voice");
    acts.add("Codec: "+(recHevc?"HEVC (smaller file)":"H.264 (plays everywhere)")+" — tap to change");keys.add("codec");
    acts.add("Countdown before start: "+(recCountdown==0?"off":recCountdown+" seconds")+" — tap to change");keys.add("countdown");
    acts.add("Auto-stop: "+(recMaxMin==0?"never":recMaxMin+" minutes")+" — tap to change");keys.add("max");
@@ -1005,6 +1006,8 @@ public class MainActivity extends Activity{
        new AlertDialog.Builder(this).setTitle("Frame rate").setItems(o,(dd,ww)->{recFps=ww==0?24:ww==1?30:60;prefs().edit().putInt("recFps",recFps).apply();recordDialog();}).show();break;}
      case "mic":{String[] o={"Microphone ON — clear voice (128 kbps)","Microphone ON — studio voice (192 kbps)","Microphone OFF — silent screen video"};
        new AlertDialog.Builder(this).setTitle("Microphone").setItems(o,(dd,ww)->{recMic=ww<2;recAudioKbps=ww==1?192:128;prefs().edit().putBoolean("recMic",recMic).putInt("recAudioKbps",recAudioKbps).apply();recordDialog();}).show();break;}
+     case "voice":{String[] o={"Auto — voice enhancement ON by default (device noise/echo processing, offline; recommended)","Off — basic microphone recording (music, demonstrations, several speakers)"};
+       new AlertDialog.Builder(this).setTitle("Voice Isolation").setMessage("Reduces background noise to make speech clearer. Results depend on microphone placement and the environment; nearby voices may still be heard. Processing happens on this phone, with no upload.").setItems(o,(dd,ww)->{recVoiceMode=ww==1?RecorderLogic.VOICE_OFF:RecorderLogic.VOICE_AUTO;prefs().edit().putInt("recVoiceMode",recVoiceMode).apply();recordDialog();}).show();break;}
      case "codec":{String[] o={"H.264 — plays everywhere, larger file","HEVC — efficient codec: same clarity, about 35% smaller, no compressor needed (recommended; falls back to H.264 automatically)"};
        new AlertDialog.Builder(this).setTitle("Video codec").setItems(o,(dd,ww)->{recHevc=ww==1;prefs().edit().putBoolean("recHevc",recHevc).apply();recordDialog();}).show();break;}
      case "countdown":{String[] o={"No countdown — start immediately","3 seconds — get your board ready (recommended)","5 seconds","10 seconds"};
@@ -1115,7 +1118,7 @@ public class MainActivity extends Activity{
   Intent i=new Intent(this,RecordingService.class);
   i.putExtra("code",RESULT_OK);i.putExtra("data",data);
   i.putExtra("quality",recordQuality);i.putExtra("fps",recFps);
-  i.putExtra("mic",recMic);i.putExtra("audioBitrate",recAudioKbps*1000);
+  i.putExtra("mic",recMic);i.putExtra("voiceMode",recVoiceMode);i.putExtra("audioBitrate",recAudioKbps*1000);
   i.putExtra("hevc",recHevc);i.putExtra("floating",recFloating);
   i.putExtra("countdown",recCountdown);i.putExtra("maxMs",recMaxMin*60000L);
   i.putExtra("title",board.lesson.title);
@@ -1661,15 +1664,21 @@ public class MainActivity extends Activity{
  void writeVoiceMeta(File f,String name,String lesson,int page){
   try{FileOutputStream o=new FileOutputStream(voiceMeta(f));o.write((name+"\n"+lesson+"\n"+page).getBytes("UTF-8"));o.close();}catch(Exception e){}
  }
+ MediaRecorder makeVoiceRecorder(int source)throws Exception{
+  MediaRecorder r=new MediaRecorder();r.setAudioSource(source);
+  r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+  r.setAudioEncodingBitRate(96000);r.setAudioSamplingRate(44100);r.setOutputFile(voiceFile.getAbsolutePath());
+  r.prepare();return r;
+ }
  void startVoice(){
   if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQ_VOICE_PERM);toast("Allow microphone, then tap Record again");return;}
   try{voiceFile=new File(voiceDir(),"voice_"+System.currentTimeMillis()+".m4a");
-   voiceRec=new MediaRecorder();voiceRec.setAudioSource(MediaRecorder.AudioSource.MIC);
-   voiceRec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);voiceRec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-   voiceRec.setAudioEncodingBitRate(96000);voiceRec.setAudioSamplingRate(44100);voiceRec.setOutputFile(voiceFile.getAbsolutePath());
-   voiceRec.prepare();voiceRec.start();voiceRecording=true;
+   boolean voiceFallback=false;
+   try{voiceRec=makeVoiceRecorder(RecorderLogic.audioSourceForVoiceMode(recVoiceMode));}
+   catch(Exception e1){voiceFallback=recVoiceMode!=RecorderLogic.VOICE_OFF;voiceRec=makeVoiceRecorder(MediaRecorder.AudioSource.MIC);}
+   voiceRec.start();voiceRecording=true;
    writeVoiceMeta(voiceFile,"",board.lesson.title,board.lesson.current+1);
-   statusView.setText("● Recording voice note for page "+(board.lesson.current+1)+"… tap Voice notes to stop");toast("Recording voice note");
+   statusView.setText("● Recording voice note ("+(voiceFallback?"basic recording — enhancement unavailable":RecorderLogic.voiceModeLabel(recVoiceMode))+")… tap Voice notes to stop");toast(voiceFallback?"Voice enhancement unavailable — basic recording":"Recording voice note");
   }catch(Exception e){toast("Voice record failed: "+e.getMessage());}
  }
  void stopVoice(){

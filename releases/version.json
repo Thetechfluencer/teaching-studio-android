@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "3.5",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.5.apk.b64",
-  "sha256": "9f562c7886e37712366f029d70c47527a57e8091d77ad0647cd67c6fa2a3007d",
-  "notes": "v3.5 unstoppable quality-first recording: 1080p HEVC efficient codec, large clear file no compressor needed, wake lock, unrestricted-battery option, seamless 30-min Part rollover, never auto-stops by default. 180 tests passed."
+  "versionCode": 20,
+  "versionName": "3.6",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.6.apk.b64",
+  "sha256": "c26e6633704a03fa1a4dab3dac0d13b62b44e563d91ae5139904098b22fcb032",
+  "notes": "v3.6 Voice Isolation (offline): Auto (default) uses Android voice-communication capture for screen recordings and voice notes so supported phones apply device echo/noise processing before encoding; Off uses basic mic; automatic fallback to basic recording if enhancement unavailable. No upload/cloud/new permission. Honest limit: device processing, not guaranteed single-speaker extraction; nearby voices may remain. 183 tests passed."
 }

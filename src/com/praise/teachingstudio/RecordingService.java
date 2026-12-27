@@ -16,7 +16,7 @@ public class RecordingService extends Service{
  static String lastPath="",lastName="",lastError="";
  static long startedAt=0,pausedAccum=0,pauseStart=0,lastDurationMs=0,lastSizeBytes=0;
  static int curWidth=0,curHeight=0,curBitrate=0,curAudioBitrate=0,curFps=30;
- static boolean curHevc=false,curMic=true;
+ static boolean curHevc=false,curMic=true,voiceFallback=false;static int curVoiceMode=RecorderLogic.VOICE_AUTO;
  static final ArrayList<Long> markers=new ArrayList<>();
  static final ArrayList<String> partNames=new ArrayList<>();
  static int partNumber=1;
@@ -82,7 +82,7 @@ public class RecordingService extends Service{
    if(!RecorderLogic.canStart(free))throw new IllegalStateException("Not enough storage ("+RecorderLogic.fmtSize(free)+" free). Free space, then record.");
    int code=intent.getIntExtra("code",0);Intent data=intent.getParcelableExtra("data");
    int quality=intent.getIntExtra("quality",1080);curFps=intent.getIntExtra("fps",30);
-   curMic=intent.getBooleanExtra("mic",true);
+   curMic=intent.getBooleanExtra("mic",true);curVoiceMode=intent.getIntExtra("voiceMode",RecorderLogic.VOICE_AUTO);voiceFallback=false;
    curAudioBitrate=curMic?intent.getIntExtra("audioBitrate",192000):0;
    boolean wantHevc=intent.getBooleanExtra("hevc",true);
    boolean floating=intent.getBooleanExtra("floating",false);
@@ -136,7 +136,7 @@ public class RecordingService extends Service{
   ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"w");
   if(fd==null){getContentResolver().delete(uri,null,null);throw new IllegalStateException("Could not open the recording file");}
   MediaRecorder r=Build.VERSION.SDK_INT>=31?new MediaRecorder(this):new MediaRecorder();
-  if(curMic)r.setAudioSource(MediaRecorder.AudioSource.MIC);
+  if(curMic)r.setAudioSource(RecorderLogic.audioSourceForVoiceMode(curVoiceMode));
   r.setVideoSource(MediaRecorder.VideoSource.SURFACE);
   r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
   r.setOutputFile(fd.getFileDescriptor());
@@ -147,7 +147,22 @@ public class RecordingService extends Service{
   r.setVideoEncodingBitRate(curBitrate);
   try{r.setOrientationHint(rotationHint());}catch(Exception ignored){}
   r.setOnErrorListener((mr,what,extra)->{if(mr==rec){lastError="Recorder error "+what;stopRec();stopSelf();}});
-  r.prepare();
+  try{r.prepare();}
+  catch(Exception e){
+   if(!curMic||curVoiceMode==RecorderLogic.VOICE_OFF)throw e;
+   // Enhancement path unavailable on this phone: keep recording, basic mic.
+   voiceFallback=true;toast("Voice enhancement unavailable — using basic recording");
+   r.reset();r.setAudioSource(MediaRecorder.AudioSource.MIC);
+   r.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+   r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+   r.setOutputFile(fd.getFileDescriptor());
+   r.setVideoSize(curWidth,curHeight);
+   r.setVideoEncoder(curHevc?MediaRecorder.VideoEncoder.HEVC:MediaRecorder.VideoEncoder.H264);
+   r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(curAudioBitrate);r.setAudioSamplingRate(48000);r.setAudioChannels(1);
+   r.setVideoFrameRate(curFps);r.setVideoEncodingBitRate(curBitrate);
+   try{r.setOrientationHint(rotationHint());}catch(Exception ignored){}
+   r.prepare();
+  }
   return new Object[]{r,uri,fd};
  }
  void scheduleRollover(){
