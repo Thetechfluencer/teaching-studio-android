@@ -121,9 +121,9 @@ class BoardView extends View{
   paint.setColor(Color.rgb(0,150,136));c.drawRect(x0-3,0,x0+3,H,paint);
  }
  void drawGuides(Canvas c,Page p){
-  if(!guidesOn)return;
+  if(!guidesOn||StudioTools.boardHasLines(p.bg))return;
   float l=wx(0),t=wy(0),r=wx(exportW>0?exportW:getWidth()),b=wy(exportH>0?exportH:getHeight());
-  boolean dark=p.bgColor==Color.BLACK;
+  boolean dark=pageIsDark(p);
   paint.setStyle(Paint.Style.STROKE);paint.setAlpha(255);
   // Baseline (stronger) + x-height midline (fainter) for each writing row.
   for(float y=(float)Math.floor(t/guideSpacing)*guideSpacing;y<b+guideSpacing;y+=guideSpacing){
@@ -164,20 +164,46 @@ class BoardView extends View{
   if(done.type!=Obj.STROKE||done.pts.size()<2)return;
   // Remove near-collinear jitter points, keep real corners (exam symbols stay exact).
   done.pts=StudioTools.simplifyStroke(done.pts,stabilization>=2?1.1:0.6);
-  if(baselineSnap&&guidesOn&&done.pts.size()>=2){
-   float minX=1e9f,maxY=-1e9f;for(Pt q:done.pts){minX=Math.min(minX,q.x);maxY=Math.max(maxY,q.y);}
-   // Shift the whole stroke (shape unchanged) so its base sits on a guide line.
-   float dy=(float)StudioTools.snapShift(maxY,guideSpacing,guideSpacing*0.28);
-   float dx=(float)StudioTools.snapShift(minX-marginX,100000,18); // only near left margin
-   if(Math.abs(minX-marginX)>18)dx=0;else dx=marginX-minX;
-   if(dx!=0||dy!=0)for(Pt q:done.pts){q.x+=dx;q.y+=dy;}
-  }
+  if(baselineSnap&&done.pts.size()>=2)alignStroke(done,page().bg);
  }
+ // Immediate alignment: as soon as the pen lifts, the whole stroke (shape
+ // unchanged) sits on the nearest board line and, if it started near the
+ // left margin, exactly on the margin. Works on every board type.
+ void alignStroke(Obj done,String bg){
+  if(done==null||done.type!=Obj.STROKE||done.pts.size()<2)return;
+  float minX=1e9f,maxX=-1e9f,minY=1e9f,maxY=-1e9f;
+  for(Pt q:done.pts){minX=Math.min(minX,q.x);maxX=Math.max(maxX,q.x);minY=Math.min(minY,q.y);maxY=Math.max(maxY,q.y);}
+  double spacing=StudioTools.boardLineSpacing(bg,guideSpacing);
+  // Tall diagrams keep their place; writing-sized strokes align immediately.
+  float dy=(maxY-minY<=spacing*2.2)?(float)StudioTools.immediateAlignShift(maxY,spacing):0;
+  float dx=Math.abs(minX-marginX)<=42?marginX-minX:0;
+  if(dx!=0||dy!=0)for(Pt q:done.pts){q.x+=dx;q.y+=dy;}
+ }
+ int alignPageNow(){
+  int moved=0;for(Obj o:page().objs){if(o.type!=Obj.STROKE||o.locked)continue;
+   float beforeX=o.pts.isEmpty()?0:o.pts.get(0).x,beforeY=o.pts.isEmpty()?0:o.pts.get(0).y;
+   alignStroke(o,page().bg);
+   if(!o.pts.isEmpty()&&(o.pts.get(0).x!=beforeX||o.pts.get(0).y!=beforeY))moved++;}
+  invalidate();return moved;
+ }
+ boolean pageIsDark(Page p){int c=p.bgColor;return (0.299*Color.red(c)+0.587*Color.green(c)+0.114*Color.blue(c))<110;}
  void drawBg(Canvas c,Page p){
-  if(p.bg.equals("white")||p.bg.equals("black")||p.bg.equals("custom")||p.bg.equals("green"))return;
+  if(p.bg.equals("white")||p.bg.equals("unruled")||p.bg.equals("whiteboard")||p.bg.equals("dark")||p.bg.equals("black")||p.bg.equals("custom")||p.bg.equals("green"))return;
   float l=wx(0),t=wy(0),r=wx(exportW>0?exportW:getWidth()),b=wy(exportH>0?exportH:getHeight());paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1/scale);
-  boolean dark=p.bgColor==Color.BLACK;paint.setColor(dark?Color.DKGRAY:Color.rgb(205,220,235));paint.setAlpha(255);
-  if(p.bg.equals("ruled")){for(float y=(float)Math.floor(t/grid)*grid;y<b;y+=grid)c.drawLine(l,y,r,y,paint);return;}
+  boolean dark=pageIsDark(p);paint.setColor(dark?Color.rgb(85,105,125):Color.rgb(180,205,230));paint.setAlpha(255);
+  if(p.bg.equals("ruled")){float sp=56;for(float y=(float)Math.floor(t/sp)*sp;y<b+sp;y+=sp)c.drawLine(l,y,r,y,paint);
+   paint.setColor(Color.rgb(235,150,160));paint.setStrokeWidth(1.8f/scale);c.drawLine(marginX,t,marginX,b,paint);return;}
+  if(p.bg.equals("exam")){float sp=56;paint.setColor(Color.rgb(170,200,225));
+   for(float y=(float)Math.floor(t/sp)*sp;y<b+sp;y+=sp)c.drawLine(l,y,r,y,paint);
+   paint.setColor(Color.rgb(220,90,110));paint.setStrokeWidth(2.2f/scale);c.drawLine(marginX,t,marginX,b,paint);
+   paint.setColor(Color.rgb(120,150,185));paint.setStrokeWidth(2.4f/scale);c.drawLine(l,84,r,84,paint);
+   paint.setStyle(Paint.Style.FILL);paint.setTextSize(26);paint.setTypeface(Typeface.DEFAULT_BOLD);
+   c.drawText("EXAM PAPER",marginX+18,58,paint);paint.setTextSize(21);paint.setTypeface(Typeface.DEFAULT);
+   c.drawText("Name: ______________________    Subject: ______________________    Date: ____________",marginX+18,122,paint);return;}
+  if(p.bg.equals("music")){paint.setColor(dark?Color.rgb(150,175,200):Color.rgb(90,110,140));paint.setStrokeWidth(1.5f/scale);
+   for(float staff=(float)Math.floor(t/162)*162;staff<b+162;staff+=162)
+    for(int i=0;i<5;i++){float y=staff+i*18;c.drawLine(l,y,r,y,paint);}
+   paint.setColor(Color.rgb(235,150,160));paint.setStrokeWidth(1.8f/scale);c.drawLine(marginX,t,marginX,b,paint);return;}
   if(p.bg.equals("dots")){paint.setStyle(Paint.Style.FILL);for(float x=(float)Math.floor(l/grid)*grid;x<r;x+=grid)for(float y=(float)Math.floor(t/grid)*grid;y<b;y+=grid)c.drawCircle(x,y,2/scale,paint);return;}
   if(p.bg.equals("polar")){float cx=550,cy=400;for(float rr=grid;rr<1400;rr+=grid)c.drawCircle(cx,cy,rr,paint);for(int a=0;a<12;a++){double an=a*Math.PI/6;c.drawLine(cx,cy,cx+(float)(1400*Math.cos(an)),cy+(float)(1400*Math.sin(an)),paint);}return;}
   if(p.bg.equals("log")){for(float bx=(float)Math.floor(l/(grid*10))*(grid*10);bx<r;bx+=grid*10)for(int k=1;k<10;k++){float xx=bx+(float)(Math.log10(k)*grid*10);paint.setAlpha(k==1?255:110);c.drawLine(xx,t,xx,b,paint);}for(float by=(float)Math.floor(t/(grid*10))*(grid*10);by<b;by+=grid*10)for(int k=1;k<10;k++){float yy=by+(float)(Math.log10(k)*grid*10);paint.setAlpha(k==1?255:110);c.drawLine(l,yy,r,yy,paint);}paint.setAlpha(255);return;}

@@ -8,7 +8,7 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=10;static final String VERSION_NAME="2.6";
+ static final int VERSION_CODE=11;static final String VERSION_NAME="2.7";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -127,7 +127,8 @@ public class MainActivity extends Activity{
   btn(toolBar,"Page +",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
   btn(toolBar,"Add page",v->{board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;board.invalidate();updateLabels();scheduleSave();});
   btn(toolBar,"Pages",v->pagesDialog());
-  btn(toolBar,"Background",v->backgroundDialog());
+  btn(toolBar,"Board",v->backgroundDialog());
+  btn(toolBar,"Align now",v->{board.pushUndo();int n=board.alignPageNow();scheduleSave();toast(n==0?"Writing already aligned":"Aligned "+n+" stroke(s) to the lines");});
   btn(toolBar,"Zoom +",v->{board.scale=Math.min(8,board.scale*1.25f);board.invalidate();updateLabels();});
   btn(toolBar,"Zoom -",v->{board.scale=Math.max(0.15f,board.scale/1.25f);board.invalidate();updateLabels();});
   btn(toolBar,"Fit",v->{board.fit();updateLabels();});
@@ -346,10 +347,31 @@ public class MainActivity extends Activity{
   Intent i=new Intent(Intent.ACTION_SEND);i.setType("application/pdf");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
   startActivity(Intent.createChooser(i,"Share original PDF"));
  }
+ void applyBoard(Page p,String key){
+  p.bg=key;
+  if(key.equals("dark")||key.equals("black"))p.bgColor=Color.rgb(18,24,34);
+  else if(key.equals("green"))p.bgColor=Color.rgb(0,77,58);
+  else if(key.equals("whiteboard"))p.bgColor=Color.rgb(252,253,255);
+  else if(key.equals("exam"))p.bgColor=Color.rgb(255,255,250);
+  else if(key.equals("custom"))p.bgColor=board.color;
+  else p.bgColor=Color.WHITE;
+ }
  void backgroundDialog(){
-  String[] names={"White","Black","Green board","Dark board","Light board","Graph paper","Engineering grid","Ruled notebook","Dotted","Isometric","Coordinate axes with numbers","Polar grid","Log grid","Custom colour (current pen colour)"};
-  String[] keys={"white","black","green","black","white","graph","engineering","ruled","dots","isometric","axes","polar","log","custom"};
-  new AlertDialog.Builder(this).setTitle("Background").setItems(names,(d,w)->{board.pushUndo();Page p=board.page();p.bg=keys[w];p.bgColor=keys[w].equals("black")?Color.BLACK:keys[w].equals("green")?Color.rgb(0,77,58):keys[w].equals("custom")?board.color:Color.WHITE;board.invalidate();scheduleSave();}).show();
+  String[] names={"Ruled notebook","Unruled white","Dark board","Whiteboard","Graph paper","Dotted","Isometric","Music staff","Exam paper","Green board","Engineering grid","Coordinate axes with numbers","Polar grid","Log grid","Custom colour (current pen colour)","Apply current board to ALL pages","Align this page writing now"};
+  String[] keys={"ruled","unruled","dark","whiteboard","graph","dots","isometric","music","exam","green","engineering","axes","polar","log","custom","__all","__align"};
+  String cur=board.page().bg;
+  for(int i=0;i<keys.length;i++)if(keys[i].equals(cur)||(keys[i].equals("unruled")&&cur.equals("white"))||(keys[i].equals("dark")&&cur.equals("black")))names[i]="✓ "+names[i];
+  new AlertDialog.Builder(this).setTitle("Board type — tap to switch instantly").setItems(names,(d,w)->{
+   board.pushUndo();
+   if(keys[w].equals("__all")){String k=board.page().bg;for(Page p:board.lesson.pages)applyBoard(p,k);toast(StudioTools.boardLabel(k)+" on all pages");}
+   else if(keys[w].equals("__align")){int n=board.alignPageNow();toast(n==0?"Writing already aligned":"Aligned "+n+" stroke(s) immediately");}
+   else{applyBoard(board.page(),keys[w]);
+    boolean darkBoard=board.pageIsDark(board.page());
+    if(darkBoard&&board.color==Color.BLACK)board.color=Color.WHITE;
+    if(!darkBoard&&board.color==Color.WHITE)board.color=Color.BLACK;
+    refreshToolButtons();toast(StudioTools.boardLabel(keys[w])+" — writing auto-aligns to the lines");}
+   board.invalidate();scheduleSave();updateLabels();
+  }).show();
  }
  void pickFile(int code,String type){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);if(code==REQ_SLIDES)i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","image/*","application/vnd.openxmlformats-officedocument.presentationml.presentation"});startActivityForResult(i,code);}
  protected void onActivityResult(int req,int res,Intent data){
@@ -1022,7 +1044,7 @@ public class MainActivity extends Activity{
    "Low-latency ink prediction: "+(board.predictionOn?"On":"Off"),
    "Writing stabilization: "+(board.stabilization==0?"Off":board.stabilization==1?"Light":board.stabilization==2?"Neat (recommended)":"Extra steady"),
    "Handwriting guides (lines + margin): "+(board.guidesOn?"On":"Off"),
-   "Baseline snap (align writing to lines): "+(board.baselineSnap?"On":"Off"),
+   "Auto-align writing immediately: "+(board.baselineSnap?"On":"Off"),
    "Guide line spacing: "+Math.round(board.guideSpacing),
    "Help & guides (offline)",
    "About & limitations"};
@@ -1051,7 +1073,7 @@ public class MainActivity extends Activity{
     case 19:{String[] opts={"Off — raw pen","Light","Neat — steady, not scattered (recommended)","Extra steady — slow careful writing"};
       new AlertDialog.Builder(this).setTitle("Writing stabilization").setItems(opts,(dd,ww)->{board.stabilization=ww;prefs().edit().putInt("stabilization",ww).apply();board.invalidate();toast(opts[ww]);}).show();break;}
     case 20:board.guidesOn=!board.guidesOn;prefs().edit().putBoolean("guidesOn",board.guidesOn).apply();board.invalidate();toast("Handwriting guides "+(board.guidesOn?"on":"off"));break;
-    case 21:board.baselineSnap=!board.baselineSnap;prefs().edit().putBoolean("baselineSnap",board.baselineSnap).apply();board.invalidate();toast("Baseline snap "+(board.baselineSnap?"on — writing aligns to guide lines":"off"));break;
+    case 21:board.baselineSnap=!board.baselineSnap;prefs().edit().putBoolean("baselineSnap",board.baselineSnap).apply();board.invalidate();toast("Auto-align "+(board.baselineSnap?"on — writing aligns immediately when pen lifts":"off"));break;
     case 22:{SeekBar s=new SeekBar(this);s.setMax(80);s.setProgress(Math.max(0,(int)board.guideSpacing-40));new AlertDialog.Builder(this).setTitle("Guide line spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.guideSpacing=40+s.getProgress();prefs().edit().putFloat("guideSpacing",board.guideSpacing).apply();board.invalidate();}).show();break;}
     case 23:helpDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();

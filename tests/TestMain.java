@@ -190,6 +190,17 @@ public class TestMain{
   check("meet rejects short code", StudioTools.normalizeMeetInput("abc-def-hij")==null);
   check("meet code display", StudioTools.meetCode("https://meet.google.com/abc-defg-hij").equals("abc-defg-hij"));
   check("meet guide honest limits", StudioTools.meetShareGuide().contains("cannot start Meet screen sharing")&&StudioTools.meetShareGuide().contains("Do Not Disturb"));
+  // v2.7 board types + immediate alignment
+  check("ruled spacing",StudioTools.boardLineSpacing("ruled",64)==56);
+  check("exam spacing",StudioTools.boardLineSpacing("exam",64)==56);
+  check("music spacing",StudioTools.boardLineSpacing("music",64)==18);
+  check("graph spacing",StudioTools.boardLineSpacing("graph",64)==48);
+  check("unruled uses guides",StudioTools.boardLineSpacing("unruled",64)==64);
+  check("board labels",StudioTools.boardLabel("music").equals("Music staff")&&StudioTools.boardLabel("exam").equals("Exam paper")&&StudioTools.boardLabel("dark").equals("Dark board"));
+  check("lined boards",StudioTools.boardHasLines("ruled")&&StudioTools.boardHasLines("isometric")&&!StudioTools.boardHasLines("whiteboard"));
+  check("immediate align down",StudioTools.immediateAlignShift(70,56)==-14);
+  check("immediate align up",StudioTools.immediateAlignShift(40,56)==16);
+  check("immediate align exact",StudioTools.immediateAlignShift(112,56)==0);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

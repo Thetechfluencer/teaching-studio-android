@@ -151,6 +151,45 @@ class StudioTools{
   double a=level==1?0.55:level==2?0.38:0.28;
   return prev+(raw-prev)*a;
  }
+ // v2.7 board types + immediate alignment
+ static double boardLineSpacing(String bg,double guideSpacing){
+  if(bg==null)return guideSpacing;
+  switch(bg){
+   case "ruled":return 56;
+   case "exam":return 56;
+   case "music":return 18;
+   case "graph":case "engineering":case "dots":case "isometric":case "axes":return 48;
+   default:return guideSpacing;
+  }
+ }
+ static boolean boardHasLines(String bg){
+  return "ruled".equals(bg)||"exam".equals(bg)||"music".equals(bg)||"graph".equals(bg)||"engineering".equals(bg)||"dots".equals(bg)||"isometric".equals(bg)||"axes".equals(bg);
+ }
+ static String boardLabel(String bg){
+  if(bg==null)return "Unruled white";
+  switch(bg){
+   case "ruled":return "Ruled notebook";
+   case "unruled":case "white":return "Unruled white";
+   case "dark":case "black":return "Dark board";
+   case "whiteboard":return "Whiteboard";
+   case "graph":return "Graph paper";
+   case "dots":return "Dotted";
+   case "isometric":return "Isometric";
+   case "music":return "Music staff";
+   case "exam":return "Exam paper";
+   case "green":return "Green board";
+   case "engineering":return "Engineering grid";
+   case "axes":return "Coordinate axes";
+   case "polar":return "Polar grid";
+   case "log":return "Log grid";
+   case "custom":return "Custom colour";
+   default:return bg;
+  }
+ }
+ static double immediateAlignShift(double value,double spacing){
+  if(spacing<=0)return 0;
+  return Math.round(value/spacing)*spacing-value;
+ }
  static double snapShift(double value,double spacing,double threshold){
   if(spacing<=0||threshold<0)return 0;
   double target=Math.round(value/spacing)*spacing,shift=target-value;

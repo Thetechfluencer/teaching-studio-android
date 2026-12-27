@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "2.6",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.6.apk.b64",
-  "sha256": "1d33401c113d113fdd4f66220a3b3f2bdf8b204d5ccc621e956066a2b1a4418b",
-  "notes": "v2.6 one-tap Google Meet teaching: paste link/code, Join Meet + Teach, live overlay Pen/Eraser/Undo/Redo/pages/Timer/Meet/Exit, return-to-board reminder, share-screen guide with honest Android limits. 116 tests passed."
+  "versionCode": 11,
+  "versionName": "2.7",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.7.apk.b64",
+  "sha256": "dfa9bb2ccbc573240cb75499a68089e72938a2e93e02dd9fac3551094fdb9aab",
+  "notes": "v2.7 board types: ruled, unruled, dark, whiteboard, graph, dotted, isometric, music staff, exam paper and more, quick switch, apply to all pages. Writing auto-aligns immediately to lines and margin when pen lifts; Align now fixes a page. 126 tests passed."
 }
