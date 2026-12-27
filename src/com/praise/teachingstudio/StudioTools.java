@@ -164,10 +164,19 @@ class StudioTools{
   boolean bottom=y>=h-guardPx, edge=x<=guardPx*0.28f||x>=w-guardPx*0.28f;
   return (bottom||edge)&&(largeContact||stylusSeen);
  }
- static int primaryBarDp(boolean landscape){return landscape?76:56;}
+ static int primaryBarDp(boolean landscape){return landscape?68:56;}
+ // v3.1 landscape large-writing: forced landscape by default, slim side rail, big default zoom
+ static String requestedOrientationName(boolean landscapeOnly){return landscapeOnly?"sensorLandscape":"sensor";}
+ static float largeWritingScale(int landscapeWidthDp){
+  if(landscapeWidthDp>=900)return 1.45f;
+  if(landscapeWidthDp>=700)return 1.35f;
+  if(landscapeWidthDp>=560)return 1.25f;
+  return 1.15f;
+ }
+ static int landscapeCanvasWidthDp(int screenWidthDp,int railDp){return Math.max(0,screenWidthDp-railDp);}
  static int primaryButtonDp(boolean landscape){return landscape?48:48;}
  static String railSide(boolean landscape,boolean leftHanded){return !landscape?"bottom":(leftHanded?"left":"right");}
- static int chromeDp(boolean moreTools,boolean landscape){return moreTools?(landscape?100:152):0;}
+ static int chromeDp(boolean moreTools,boolean landscape){return moreTools?(landscape?88:152):0;}
  // v2.7 board types + immediate alignment
  static double boardLineSpacing(String bg,double guideSpacing){
   if(bg==null)return guideSpacing;

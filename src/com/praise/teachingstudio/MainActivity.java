@@ -1,19 +1,21 @@
 package com.praise.teachingstudio;
-import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.text.TextUtils;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
+import android.Manifest;import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.content.pm.ActivityInfo;import android.graphics.*;import android.graphics.pdf.*;import android.hardware.input.InputManager;import android.hardware.usb.*;import android.media.projection.MediaProjectionManager;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.text.InputType;import android.text.TextUtils;import android.graphics.drawable.GradientDrawable;import android.content.res.Configuration;import android.view.*;import android.widget.*;
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
- BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
+ BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true,landscapeOnly=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
  boolean dark=true,live=false,focusMode=false;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=14;static final String VERSION_NAME="3.0";
+ static final int VERSION_CODE=15;static final String VERSION_NAME="3.1";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  // v3.1: landscape by default so writing is large; Settings can release it.
+  landscapeOnly=prefs().getBoolean("landscapeOnly",true);applyOrientationRequest();
   board=new BoardView(this);board.listener=new BoardView.Listener(){public void changed(){scheduleSave();updateLabels();}public void status(String s){statusView.setText(s);}public void shapeSuggested(Obj stroke,String shape){shapeSuggestDialog(stroke,shape);}public void writing(boolean active){onWriting(active);}};
   // Vertical layout: bars never overlay the board, status bar or nav bar.
   column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
@@ -56,6 +58,16 @@ public class MainActivity extends Activity{
     .putBoolean("baselineSnap",false).putBoolean("guidesOn",false)
     .putInt("stabilization",board.stabilization).putString("tool","pen").apply();
   }
+  if(!prefs().getBoolean("landscapeV31",false)){
+   board.recognizeShapes=false;board.baselineSnap=false;board.guidesOn=false;
+   if(board.stabilization>1)board.stabilization=1;
+   board.selected=null;board.selection.clear();
+   prefs().edit().putBoolean("landscapeV31",true).putBoolean("landscapeOnly",true)
+    .putBoolean("fullScreenWriting",true).putBoolean("autoHideOverlays",true).putBoolean("palmGuard",true)
+    .putBoolean("recognize",false).putBoolean("baselineSnap",false).putBoolean("guidesOn",false)
+    .putInt("stabilization",board.stabilization).putString("tool","pen").apply();
+   landscapeOnly=true;fullScreenWriting=true;autoHideOverlays=true;board.palmGuard=true;applyOrientationRequest();
+  }
   Expr.degMode=prefs().getBoolean("degMode",false);highContrast=prefs().getBoolean("highContrast",false);compactBar=prefs().getBoolean("compactBar",false);leftHanded=prefs().getBoolean("leftHanded",false);board.highContrast=highContrast;fullScreenWriting=prefs().getBoolean("fullScreenWriting",true);autoHideOverlays=prefs().getBoolean("autoHideOverlays",true);board.palmGuard=prefs().getBoolean("palmGuard",true);board.palmGuardPx=dp(72);
   loadCalibration();loadCustomQuestions();
   timerView=new TextView(this);timerView.setTextSize(30);timerView.setTypeface(Typeface.DEFAULT_BOLD);timerView.setTextColor(Color.WHITE);timerView.setBackground(chip(Color.argb(220,13,27,48)));timerView.setPadding(dp(16),dp(6),dp(16),dp(6));timerView.setVisibility(View.GONE);
@@ -88,6 +100,7 @@ public class MainActivity extends Activity{
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
+  if(landscapeOnly){int lw=Math.max(getResources().getConfiguration().screenWidthDp,getResources().getConfiguration().screenHeightDp);board.largeWritingView(StudioTools.largeWritingScale(lw));}
   updateLabels();setTool(prefs().getBoolean("openBoardV29",false)?prefs().getString("tool","pen"):"pen");prefs().edit().putBoolean("openBoardV29",true).apply();showHome(false);applyChrome();applyBarPrefs();applyOrientationLayout();applyImmersive();checkUpdates(false);
   if(!prefs().getBoolean("onboarded",false))onboardingDialog();
  }
@@ -154,6 +167,7 @@ public class MainActivity extends Activity{
   btn(toolBar,"Zoom +",v->{board.scale=Math.min(8,board.scale*1.25f);board.invalidate();updateLabels();});
   btn(toolBar,"Zoom -",v->{board.scale=Math.max(0.15f,board.scale/1.25f);board.invalidate();updateLabels();});
   btn(toolBar,"Fit",v->{board.fit();updateLabels();});
+  btn(toolBar,"Large writing",v->{int lw=Math.max(getResources().getConfiguration().screenWidthDp,getResources().getConfiguration().screenHeightDp);board.largeWritingView(StudioTools.largeWritingScale(lw));updateLabels();toast("Large writing — pinch to zoom, two fingers to move");});
   btn(toolBar,"Clear",v->confirm("Clear this page?","All objects on this page will be removed. Undo can restore them.",()->{board.pushUndo();board.page().objs.clear();board.selected=null;board.invalidate();scheduleSave();}));
  }
  void buildHome(){
@@ -171,8 +185,8 @@ public class MainActivity extends Activity{
  void applyChrome(){ // OpenBoard clean board: only stylus bar + page controls; More reveals everything
   int vis=moreTools?View.VISIBLE:View.GONE;
   if(topScroll!=null)topScroll.setVisibility(vis);
-  if(titleRow!=null)titleRow.setVisibility(vis);
-  if(statusView!=null)statusView.setVisibility(vis);
+  if(titleRow!=null)titleRow.setVisibility(isLandscape()?View.GONE:vis);
+  if(statusView!=null)statusView.setVisibility(isLandscape()?View.GONE:vis);
   if(toolScroll!=null)toolScroll.setVisibility(vis);
   if(moreBtn!=null)moreBtn.setText(moreTools?"Less":"More");
  }
@@ -193,6 +207,7 @@ public class MainActivity extends Activity{
   getWindow().getDecorView().setSystemUiVisibility(flags);
  }
  boolean isLandscape(){return getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;}
+ void applyOrientationRequest(){setRequestedOrientation(landscapeOnly?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_SENSOR);}
  void applyOrientationLayout(){
   if(primaryBar==null||shell==null||column==null)return;
   boolean land=isLandscape();
@@ -209,6 +224,9 @@ public class MainActivity extends Activity{
    column.addView(primaryBar,new LinearLayout.LayoutParams(-1,dp(StudioTools.primaryBarDp(false))));
   }
   if(board!=null)board.palmGuardPx=dp(land?56:72);
+  if(topScroll!=null)topScroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(land?44:52)));
+  if(toolScroll!=null)toolScroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(land?44:(compactBar?44:52))));
+  applyChrome();
  }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
  void applyTheme(){
@@ -1117,6 +1135,7 @@ public class MainActivity extends Activity{
    "Full-screen writing (hide phone bars): "+(fullScreenWriting?"On":"Off"),
    "Auto-hide page controls while writing: "+(autoHideOverlays?"On":"Off"),
    "Palm guard (bottom/edge finger rest ignored, Deco still writes): "+(board.palmGuard?"On":"Off"),
+   "Landscape only — large writing board: "+(landscapeOnly?"On (recommended)":"Off — rotate freely"),
    "Help & guides (offline)",
    "About & limitations"};
   new AlertDialog.Builder(this).setTitle("Settings").setItems(acts,(d,w)->{
@@ -1149,7 +1168,8 @@ public class MainActivity extends Activity{
     case 23:fullScreenWriting=!fullScreenWriting;prefs().edit().putBoolean("fullScreenWriting",fullScreenWriting).apply();applyImmersive();toast(fullScreenWriting?"Full-screen writing on — swipe from edge for phone bars":"Full-screen writing off");break;
     case 24:autoHideOverlays=!autoHideOverlays;prefs().edit().putBoolean("autoHideOverlays",autoHideOverlays).apply();toast(autoHideOverlays?"Page controls hide while you write":"Page controls stay visible");break;
     case 25:board.palmGuard=!board.palmGuard;prefs().edit().putBoolean("palmGuard",board.palmGuard).apply();toast(board.palmGuard?"Palm guard on — rest your palm, Deco still writes":"Palm guard off");break;
-    case 26:helpDialog();break;
+    case 26:landscapeOnly=!landscapeOnly;prefs().edit().putBoolean("landscapeOnly",landscapeOnly).apply();applyOrientationRequest();toast(landscapeOnly?"Landscape only — large writing board":"Rotation free — turn phone sideways for large writing");break;
+    case 27:helpDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
    }}).show();
  }
@@ -1178,7 +1198,7 @@ public class MainActivity extends Activity{
   }).show();
  }
  public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();applyOrientationLayout();applyImmersive();if(!live&&!focusMode)applyChrome();board.invalidate();}
- protected void onResume(){super.onResume();applyImmersive();
+ protected void onResume(){super.onResume();applyOrientationRequest();applyImmersive();
   if(live&&meetLaunched){meetLaunched=false;liveChip.setText("● LIVE — back on board");toast("Back on board — if Meet is sharing, students see this screen");}
  }
  protected void onPause(){super.onPause();saveLesson();}
@@ -1679,7 +1699,7 @@ public class MainActivity extends Activity{
     case 7:body="Question bank → Import my questions. Three formats:\n\nJSON: [{\"subject\":\"Mathematics\",\"exam\":\"WAEC-style\",\"topic\":\"Algebra\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":4,\"question\":\"...\",\"solution\":\"...\"}]\n\nCSV columns: subject,exam,topic,difficulty,type,marks,question,solution (quote fields containing commas; header row optional).\n\nText blocks separated by a blank line:\nSubject: Physics\nExam: JAMB-style\nTopic: Waves\nDifficulty: Easy\nMarks: 2\nQ: ...\nA: ...\n\nImported questions are yours to edit/delete and favourite. Built-in questions are original practice in exam style, not official past questions.";break;
     case 8:body="Ctrl+Z undo • Ctrl+Y redo • Ctrl+S save • Ctrl+T timer • P pen • E eraser • S select • L laser • F fit • +/− zoom. Stylus buttons are configurable in Settings (where Android exposes them).";break;
     case 9:body="Autosave writes a verified temporary file, keeps the previous save as a .bak backup, then replaces the lesson — an interrupted save cannot corrupt the last good copy, and loading falls back to the backup automatically. Export → Backup lesson file shares a portable .teachingstudio file; Import lesson backup restores it (TS1, TS2 and TS3 formats all open). Keep the app signing keystore safe: updates must use the same key to install over this app and keep lessons.";break;
-    case 10:body="• Pen/eraser not visible: they are fixed in the bottom bar; tap More for extra tools. Rotate the phone — bars respect status/navigation insets.\n• Deco not detected: reseat OTG adapter, try the other cable direction, reopen Deco 640 setup.\n• Ink offset: Diagnostics → Calibration (saved per orientation).\n• Palm marks: Settings → Palm rejection on, or Stylus-only writing.\n• PDF search finds nothing: that PDF is probably scanned images with no text layer.\n• Update will not install: allow 'install unknown apps' for Teaching Studio once; the download is SHA-256 verified before installing.";break;
+    case 10:body="• Pen/eraser not visible: they are fixed in the side rail (landscape) or bottom bar; tap More for extra tools. The app opens in landscape for large writing — Settings can release rotation.\n• Deco not detected: reseat OTG adapter, try the other cable direction, reopen Deco 640 setup.\n• Ink offset: Diagnostics → Calibration (saved per orientation).\n• Palm marks: Settings → Palm rejection on, or Stylus-only writing.\n• PDF search finds nothing: that PDF is probably scanned images with no text layer.\n• Update will not install: allow 'install unknown apps' for Teaching Studio once; the download is SHA-256 verified before installing.";break;
     default:body="Teaching Studio v"+VERSION_NAME+" (versionCode "+VERSION_CODE+"), package com.praise.teachingstudio. Offline-first: writing, tools, formulae, questions, PDF annotation/export, timers, voice notes and recording work without internet. Internet is only for update checks and sharing. No account, no subscription, no tracking.";
    }
    new AlertDialog.Builder(this).setTitle(topics[w]).setMessage(body).setPositiveButton("OK",null).show();

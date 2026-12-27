@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "3.0",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.0.apk.b64",
-  "sha256": "e40ad81958c83bd851c884dc22655ea4c9c24fa1a8739b1894feb7d33d77576a",
-  "notes": "v3.0 writing-first interface: full-screen writing, maximised canvas, slim portrait bar, landscape side rail, page controls auto-hide while writing, palm guard at bottom/edges, Deco pen always writes. 145 tests passed."
+  "versionCode": 15,
+  "versionName": "3.1",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.1.apk.b64",
+  "sha256": "def0d4f8d4c1ded64a40d8f55e52f8497c062eddc2b1787ed07a5b31dfd867b6",
+  "notes": "v3.1 landscape large writing: opens forced landscape (sensorLandscape, both sides) with slim side rail, large default writing zoom, natural pen, full-screen, palm guard. Settings can release rotation. 152 tests passed."
 }

@@ -222,8 +222,16 @@ public class TestMain{
   check("v3 palm guard middle writes",!StudioTools.palmGuardReject(true,true,true,200,400,400,800,72));
   check("v3 palm guard stylus never rejected",!StudioTools.palmGuardReject(false,true,true,200,790,400,800,72));
   check("v3 portrait bar slim",StudioTools.primaryBarDp(false)==56);
-  check("v3 landscape rail",StudioTools.primaryBarDp(true)==76&&StudioTools.railSide(true,false).equals("right")&&StudioTools.railSide(true,true).equals("left")&&StudioTools.railSide(false,false).equals("bottom"));
+  check("v3 landscape rail",StudioTools.primaryBarDp(true)==68&&StudioTools.railSide(true,false).equals("right")&&StudioTools.railSide(true,true).equals("left")&&StudioTools.railSide(false,false).equals("bottom"));
   check("v3 chrome hidden default",StudioTools.chromeDp(false,false)==0&&StudioTools.chromeDp(true,false)>0);
+  // v3.1 landscape large writing
+  check("v31 landscape forced by default",StudioTools.requestedOrientationName(true).equals("sensorLandscape"));
+  check("v31 rotation free when released",StudioTools.requestedOrientationName(false).equals("sensor"));
+  check("v31 large scale wide phone",StudioTools.largeWritingScale(800)==1.35f);
+  check("v31 large scale very wide",StudioTools.largeWritingScale(1000)==1.45f);
+  check("v31 large scale narrow",StudioTools.largeWritingScale(500)==1.15f);
+  check("v31 rail slim canvas large",StudioTools.landscapeCanvasWidthDp(800,StudioTools.primaryBarDp(true))==732);
+  check("v31 landscape chrome slim",StudioTools.chromeDp(true,true)==88&&StudioTools.chromeDp(false,true)==0);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

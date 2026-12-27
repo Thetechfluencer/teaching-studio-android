@@ -32,6 +32,7 @@ class BoardView extends View{
  Page page(){return lesson.pages.get(lesson.current);}
  void setLesson(Lesson l){lesson=l;selected=null;selection.clear();undoStack.clear();redoStack.clear();resetView();invalidate();}
  void resetView(){scale=1;offX=40;offY=40;invalidate();}
+ void largeWritingView(float s){scale=Math.max(1.0f,Math.min(2.0f,s));offX=24;offY=24;invalidate();}
  void fit(){scale=Math.min(getWidth()/1100f,getHeight()/800f);if(scale<=0)scale=1;offX=20;offY=20;invalidate();}
  float wx(float sx){return (sx-offX)/scale;}float wy(float sy){return (sy-offY)/scale;}
  void pushUndo(){undoStack.push(lesson.serialize());if(undoStack.size()>60)undoStack.removeLast();redoStack.clear();}
