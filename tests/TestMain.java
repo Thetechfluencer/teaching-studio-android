@@ -180,6 +180,16 @@ public class TestMain{
   java.util.ArrayList<Pt> corner=new java.util.ArrayList<>();
   corner.add(new Pt(0,0,1));corner.add(new Pt(50,0,1));corner.add(new Pt(50,50,1));
   check("simplify keeps corner",StudioTools.simplifyStroke(corner,1.1).size()==3);
+
+  // v2.6 one-tap Meet parsing/guide
+  check("meet full link", "https://meet.google.com/abc-defg-hij".equals(StudioTools.normalizeMeetInput("https://meet.google.com/abc-defg-hij?authuser=0")));
+  check("meet bare code", "https://meet.google.com/abc-defg-hij".equals(StudioTools.normalizeMeetInput("ABC-DEFG-HIJ")));
+  check("meet compact code", "https://meet.google.com/abc-defg-hij".equals(StudioTools.normalizeMeetInput("abcdefghij")));
+  check("meet pasted sentence", "https://meet.google.com/xyz-abcd-efg".equals(StudioTools.normalizeMeetInput("Join us: meet.google.com/xyz-abcd-efg please")));
+  check("meet rejects other domain", StudioTools.normalizeMeetInput("https://example.com/abc-defg-hij")==null);
+  check("meet rejects short code", StudioTools.normalizeMeetInput("abc-def-hij")==null);
+  check("meet code display", StudioTools.meetCode("https://meet.google.com/abc-defg-hij").equals("abc-defg-hij"));
+  check("meet guide honest limits", StudioTools.meetShareGuide().contains("cannot start Meet screen sharing")&&StudioTools.meetShareGuide().contains("Do Not Disturb"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

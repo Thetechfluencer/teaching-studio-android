@@ -8,8 +8,8 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=9;static final String VERSION_NAME="2.5";
- TextView liveChip;LinearLayout liveNav;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
+ static final int VERSION_CODE=10;static final String VERSION_NAME="2.6";
+ TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
  protected void onCreate(Bundle b){
@@ -51,10 +51,19 @@ public class MainActivity extends Activity{
   timerView.setOnClickListener(v->timerDialog());timerView.setContentDescription("Lesson timer. Tap for timer options.");
   liveChip=new TextView(this);liveChip.setText("● LIVE — sharing ready");liveChip.setTextSize(14);liveChip.setTypeface(Typeface.DEFAULT_BOLD);liveChip.setTextColor(Color.WHITE);liveChip.setBackground(chip(Color.rgb(198,40,40)));liveChip.setPadding(dp(12),dp(6),dp(12),dp(6));liveChip.setVisibility(View.GONE);liveChip.setContentDescription("Live teaching mode is on");
   FrameLayout.LayoutParams llp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);llp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveChip,llp);
-  liveNav=new LinearLayout(this);liveNav.setOrientation(LinearLayout.HORIZONTAL);liveNav.setVisibility(View.GONE);
-  Button lp=new Button(this);lp.setText("◀ Page");lp.setContentDescription("Previous page");lp.setOnClickListener(v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});liveNav.addView(lp);
-  Button ln=new Button(this);ln.setText("Page ▶");ln.setContentDescription("Next page");ln.setOnClickListener(v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});liveNav.addView(ln);
-  Button lt=new Button(this);lt.setText("Timer");lt.setContentDescription("Timer");lt.setOnClickListener(v->timerDialog());liveNav.addView(lt);
+  liveNav=new LinearLayout(this);liveNav.setOrientation(LinearLayout.VERTICAL);liveNav.setVisibility(View.GONE);liveNav.setBackground(chip(Color.argb(225,13,27,48)));liveNav.setPadding(dp(6),dp(6),dp(6),dp(6));
+  LinearLayout liveRow1=new LinearLayout(this);liveRow1.setOrientation(LinearLayout.HORIZONTAL);liveNav.addView(liveRow1);
+  LinearLayout liveRow2=new LinearLayout(this);liveRow2.setOrientation(LinearLayout.HORIZONTAL);liveRow2.setGravity(Gravity.CENTER_VERTICAL);liveNav.addView(liveRow2);
+  liveOverlayBtn(liveRow1,"Pen",v->setTool("pen"));
+  liveOverlayBtn(liveRow1,"Eraser",v->setTool("eraser"));
+  liveOverlayBtn(liveRow1,"Undo",v->{board.undo();updateLabels();});
+  liveOverlayBtn(liveRow1,"Redo",v->{board.redo();updateLabels();});
+  liveOverlayBtn(liveRow2,"◀ Page",v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});
+  livePageLabel=new TextView(this);livePageLabel.setTextColor(Color.WHITE);livePageLabel.setTextSize(13);livePageLabel.setTypeface(Typeface.DEFAULT_BOLD);livePageLabel.setPadding(dp(6),0,dp(6),0);liveRow2.addView(livePageLabel);
+  liveOverlayBtn(liveRow2,"Page ▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
+  liveOverlayBtn(liveRow2,"Timer",v->timerDialog());
+  liveOverlayBtn(liveRow2,"Meet",v->{String saved=prefs().getString("meetLink","");if(saved==null||saved.isEmpty())liveDialog();else launchMeet(saved);});
+  liveOverlayBtn(liveRow2,"Exit",v->{setLive(false);toast("Live mode off");});
   FrameLayout.LayoutParams nlp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);nlp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveNav,nlp);
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
@@ -73,6 +82,7 @@ public class MainActivity extends Activity{
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.setMargins(dp(3),0,dp(3),0);parent.addView(b,lp);return b;}
  Button primaryBtn(String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription(label+" (always visible)");b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(52));b.setMinWidth(0);b.setPadding(dp(2),0,dp(2),0);b.setOnClickListener(click);styleBtn(b,false);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);lp.setMargins(dp(2),0,dp(2),0);primaryBar.addView(b,lp);return b;}
+ Button liveOverlayBtn(LinearLayout parent,String label,View.OnClickListener click){Button b=new Button(this);b.setText(label);b.setContentDescription("Live overlay: "+label);b.setTextSize(13);b.setAllCaps(false);b.setSingleLine(true);b.setTypeface(Typeface.DEFAULT_BOLD);b.setMinHeight(dp(48));b.setMinWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setOnClickListener(click);styleBtn(b,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(48));lp.setMargins(dp(2),dp(2),dp(2),dp(2));parent.addView(b,lp);return b;}
  void buildBars(){
   btn(topBar,"Home",v->showHome(homePanel.getVisibility()!=View.VISIBLE));
   btn(topBar,"New",v->newLesson());
@@ -127,7 +137,7 @@ public class MainActivity extends Activity{
   homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
   TextView h=new TextView(this);h.setText("Professional Teaching Studio v"+VERSION_NAME+"\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
   TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
-  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Worked example scaffold","worked"},{"Misconception / exam trap card","trap"},{"Random student picker — fair, no repeats","picker"},{"Exit ticket","exit"},{"Answer cover — hide then reveal","cover"},{"Lesson summary for parent / WhatsApp","summary"},{"Lesson checklist","checklist"},{"Mark-scheme feedback card","feedback"},{"Support + challenge card","support"},{"Key words / vocabulary card","vocab"},{"Score calculator & next step","score"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
+  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"One-tap Google Meet teaching mode","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Worked example scaffold","worked"},{"Misconception / exam trap card","trap"},{"Random student picker — fair, no repeats","picker"},{"Exit ticket","exit"},{"Answer cover — hide then reveal","cover"},{"Lesson summary for parent / WhatsApp","summary"},{"Lesson checklist","checklist"},{"Mark-scheme feedback card","feedback"},{"Support + challenge card","support"},{"Key words / vocabulary card","vocab"},{"Score calculator & next step","score"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
   for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
    b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "checklist":insertTeachingCard(StudioTools.lessonChecklist(board.lesson.subject,board.lesson.title));break;case "feedback":insertTeachingCard(StudioTools.markSchemeFeedback(board.lesson.subject,board.lesson.title));break;case "support":insertTeachingCard(StudioTools.supportChallenge(board.lesson.subject,board.lesson.title));break;case "vocab":insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;case "score":scoreDialog();break;case "help":helpDialog();break;}});}
@@ -155,7 +165,7 @@ public class MainActivity extends Activity{
   else if(t.equals("pen")){board.strokeWidth=prefs().getFloat("penSize",5);board.alpha=1;}
   currentTool=t;refreshToolButtons();prefs().edit().putString("tool",t).putFloat("size",board.strokeWidth).apply();showHome(false);
  }
- void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");}
+ void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");if(livePageLabel!=null)livePageLabel.setText((board.lesson.current+1)+"/"+board.lesson.pages.size());}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  void insertWelcome(){board.insertText("Welcome, Praise\nConnect Deco 640 by USB-C OTG and write here.",44);board.undoStack.clear();}
  void scheduleSave(){if(autosave!=null)handler.removeCallbacks(autosave);autosave=this::saveLesson;handler.postDelayed(autosave,700);}
@@ -820,15 +830,72 @@ public class MainActivity extends Activity{
   toolScroll.setVisibility(live||!moreTools?View.GONE:View.VISIBLE);
   titleRow.setVisibility(live?View.GONE:View.VISIBLE);statusView.setVisibility(live?View.GONE:View.VISIBLE);
   liveChip.setVisibility(live?View.VISIBLE:View.GONE);liveNav.setVisibility(live?View.VISIBLE:View.GONE);
-  showHome(false);
+  if(live)liveChip.setText("● LIVE — board ready");
+  showHome(false);updateLabels();
+ }
+ void launchMeet(String canonicalUrl){
+  String url=StudioTools.normalizeMeetInput(canonicalUrl);
+  if(url==null){toast("Enter a valid Meet link or code: abc-defg-hij");return;}
+  prefs().edit().putString("meetLink",url).apply();
+  setLive(true);meetLaunched=true;saveLesson();
+  Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));i.setPackage("com.google.android.apps.meetings");
+  try{startActivity(i);toast("Join in Meet, Share screen, then switch back to this board");}
+  catch(ActivityNotFoundException e){
+   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));toast("Meet opened in browser — join, share screen, then return to board");}
+   catch(Exception e2){meetLaunched=false;toast("Could not open Google Meet on this phone");}
+  }
+ }
+ void meetGuideDialog(){
+  new AlertDialog.Builder(this).setTitle("Google Meet teaching guide").setMessage(StudioTools.meetShareGuide())
+   .setPositiveButton("OK",null).show();
  }
  void liveDialog(){
   int battery=batteryPercent();
-  new AlertDialog.Builder(this).setTitle("Live Teaching Mode")
-   .setMessage("Battery: "+battery+"%"+(battery>=0&&battery<25?" — plug in before a long lesson":"")+"\n\n1. Tap Enter Live Mode (clean board, screen stays awake, Pen/Eraser/Colour/Undo/Redo/More stay visible).\n2. Tap Open Google Meet, join your meeting.\n3. In Meet tap Share screen → Start sharing.\n4. Switch back to Teaching Studio and write with Deco 640. Students see this screen.\n5. Use ◀ Page / Page ▶ and Timer on the board; switch to Meet anytime to manage the meeting.\n\nThis app works alongside Meet; it does not control Meet and does not capture Meet internal audio.")
-   .setPositiveButton(live?"Exit Live Mode":"Enter Live Mode",(d,w)->{setLive(!live);toast(live?"Live mode: clean board":"Live mode off");})
-   .setNeutralButton("Open Google Meet",(d,w)->{Intent i=getPackageManager().getLaunchIntentForPackage("com.google.android.apps.meetings");if(i==null)i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://meet.google.com/"));startActivity(i);})
-   .setNegativeButton("Close",null).show();
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(16),dp(8),dp(16),dp(8));
+  TextView info=new TextView(this);
+  info.setText("Battery: "+battery+"%"+(battery>=0&&battery<25?" — plug in before a long lesson":"")
+   +"\nPaste a Meet link or type the code. One tap saves it, cleans the board, and opens Meet. Then in Meet: Share screen → Start sharing → switch back here.");
+  info.setTextSize(14);form.addView(info);
+  EditText input=new EditText(this);input.setHint("meet.google.com/abc-defg-hij or abc-defg-hij");
+  input.setInputType(InputType.TYPE_TEXT_VARIATION_URI);input.setSingleLine(true);
+  String saved=prefs().getString("meetLink","");if(saved!=null&&!saved.isEmpty())input.setText(saved);
+  form.addView(input);
+  ScrollView scroll=new ScrollView(this);scroll.addView(form);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("One-tap Google Meet teaching").setView(scroll).create();
+  String[] labels={"Join Meet + Teach (one tap)","Paste link from clipboard","Save link only","Share-screen steps",live?"Exit Live Mode":"Enter Live Mode only","Open Meet home","Clear saved link","Close"};
+  for(String label:labels){
+   Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setMinHeight(dp(50));styleBtn(b,label.startsWith("Join"));form.addView(b);
+   b.setOnClickListener(v->{
+    switch(label){
+     case "Join Meet + Teach (one tap)":{
+      String url=StudioTools.normalizeMeetInput(input.getText().toString());
+      if(url==null){toast("Invalid Meet link/code — use abc-defg-hij");input.requestFocus();return;}
+      dialog.dismiss();launchMeet(url);break;}
+     case "Paste link from clipboard":{
+      ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+      CharSequence clip=cm!=null&&cm.hasPrimaryClip()&&cm.getPrimaryClip().getItemCount()>0?cm.getPrimaryClip().getItemAt(0).coerceToText(this):null;
+      String url=clip==null?null:StudioTools.normalizeMeetInput(clip.toString());
+      if(url==null)toast("No Meet link found on clipboard");else{input.setText(url);toast("Meet link pasted: "+StudioTools.meetCode(url));}
+      break;}
+     case "Save link only":{
+      String url=StudioTools.normalizeMeetInput(input.getText().toString());
+      if(url==null){toast("Invalid Meet link/code — use abc-defg-hij");return;}
+      prefs().edit().putString("meetLink",url).apply();input.setText(url);toast("Saved Meet code "+StudioTools.meetCode(url));break;}
+     case "Share-screen steps":meetGuideDialog();break;
+     case "Enter Live Mode only":dialog.dismiss();setLive(true);toast("Live mode: clean board");break;
+     case "Exit Live Mode":dialog.dismiss();setLive(false);toast("Live mode off");break;
+     case "Open Meet home":{
+      setLive(true);meetLaunched=true;
+      Intent i=getPackageManager().getLaunchIntentForPackage("com.google.android.apps.meetings");
+      if(i==null)i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://meet.google.com/"));
+      dialog.dismiss();try{startActivity(i);}catch(Exception e){meetLaunched=false;toast("Could not open Google Meet");}
+      break;}
+     case "Clear saved link":prefs().edit().remove("meetLink").apply();input.setText("");toast("Saved Meet link cleared");break;
+     default:dialog.dismiss();
+    }
+   });
+  }
+  dialog.show();
  }
  int batteryPercent(){Intent i=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));if(i==null)return -1;int level=i.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=i.getIntExtra(BatteryManager.EXTRA_SCALE,100);return scale>0?level*100/scale:-1;}
  String usbReport(){
@@ -987,7 +1054,7 @@ public class MainActivity extends Activity{
     case 21:board.baselineSnap=!board.baselineSnap;prefs().edit().putBoolean("baselineSnap",board.baselineSnap).apply();board.invalidate();toast("Baseline snap "+(board.baselineSnap?"on — writing aligns to guide lines":"off"));break;
     case 22:{SeekBar s=new SeekBar(this);s.setMax(80);s.setProgress(Math.max(0,(int)board.guideSpacing-40));new AlertDialog.Builder(this).setTitle("Guide line spacing").setView(s).setPositiveButton("Done",(dd,ww)->{board.guideSpacing=40+s.getProgress();prefs().edit().putFloat("guideSpacing",board.guideSpacing).apply();board.invalidate();}).show();break;}
     case 23:helpDialog();break;
-    default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet screen sharing uses Meet's own Share screen.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
+    default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
    }}).show();
  }
  void pressureDialog(){
@@ -1015,6 +1082,9 @@ public class MainActivity extends Activity{
   }).show();
  }
  public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();if(!live){moreTools=c.orientation!=Configuration.ORIENTATION_LANDSCAPE;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);}board.invalidate();}
+ protected void onResume(){super.onResume();
+  if(live&&meetLaunched){meetLaunched=false;liveChip.setText("● LIVE — back on board");toast("Back on board — if Meet is sharing, students see this screen");}
+ }
  protected void onPause(){super.onPause();saveLesson();}
  protected void onDestroy(){saveLesson();if(voiceRecording)stopVoice();if(voicePlayer!=null)voicePlayer.release();if(timerTick!=null)handler.removeCallbacks(timerTick);super.onDestroy();}
 
@@ -1489,7 +1559,7 @@ public class MainActivity extends Activity{
    +"4. Tools has Maths, Physics and Chemistry toolboxes, the full 118-element periodic table, graphing + scientific calculator, searchable formulae, question bank, equation balancer and chemistry calculations.\n"
    +"5. PDF imports textbook pages to write over; PDF studio has thumbnails, search, bookmarks and selected-page export.\n"
    +"6. Connect the Deco 640 by USB-C OTG, then run the Deco 640 setup wizard (top bar) and check Diagnostics for real pressure/tilt/buttons.\n"
-   +"7. Live Mode: enter Live Mode, open Google Meet, Share screen in Meet, switch back and teach.\n"
+   +"7. One-tap Meet: LIVE Meet → paste link/code → Join Meet + Teach → Share screen in Meet → switch back and teach.\n"
    +"8. Export PNG/JPEG/PDF, send to WhatsApp, or back up the lesson file from Export.\n\n"
    +"No account, no subscription, works offline. Full guides are in Help.";
   new AlertDialog.Builder(this).setTitle("Getting started").setMessage(msg)
@@ -1509,7 +1579,7 @@ public class MainActivity extends Activity{
     case 3:body="Select tool: tap an object to move it; drag the bottom-right handle to resize, top handle to rotate. Lasso tool: draw around objects to multi-select, then Selection menu for group/ungroup, align, distribute, duplicate, lock and layer order. Grouped objects select together.";break;
     case 4:body="PDF (top bar) imports pages as board pages you write over. PDF studio: thumbnails, text search (only if the PDF has a text layer — scanned PDFs do not), bookmarks, rotate, reorder, delete, export all or selected pages, share the original PDF. Slides: PDF/images import exactly; PPTX imports editable slide text only (layout/images not preserved — export to PDF for exact slides).";break;
     case 5:body="Record → choose preset (Low 480p / Standard 720p / High 1080p), Start, allow Android's screen-capture prompt. Pause/Resume/Stop from Record; MP4 saves to Movies/TeachingStudio with microphone audio. Meet/Zoom internal audio is NOT captured — your microphone is. Voice notes are separate short M4A clips attached to lesson+page, with rename, speed, seek and export.";break;
-    case 6:body="1. Enter Live Mode (clean board; primary bar, page buttons and timer stay). 2. Open Google Meet and join. 3. In Meet: Share screen → Start sharing. 4. Switch back to Teaching Studio and write — students see the board. 5. Switch to Meet anytime to manage the meeting. This app does not control Meet.";break;
+    case 6:body=StudioTools.meetShareGuide();break;
     case 7:body="Question bank → Import my questions. Three formats:\n\nJSON: [{\"subject\":\"Mathematics\",\"exam\":\"WAEC-style\",\"topic\":\"Algebra\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":4,\"question\":\"...\",\"solution\":\"...\"}]\n\nCSV columns: subject,exam,topic,difficulty,type,marks,question,solution (quote fields containing commas; header row optional).\n\nText blocks separated by a blank line:\nSubject: Physics\nExam: JAMB-style\nTopic: Waves\nDifficulty: Easy\nMarks: 2\nQ: ...\nA: ...\n\nImported questions are yours to edit/delete and favourite. Built-in questions are original practice in exam style, not official past questions.";break;
     case 8:body="Ctrl+Z undo • Ctrl+Y redo • Ctrl+S save • Ctrl+T timer • P pen • E eraser • S select • L laser • F fit • +/− zoom. Stylus buttons are configurable in Settings (where Android exposes them).";break;
     case 9:body="Autosave writes a verified temporary file, keeps the previous save as a .bak backup, then replaces the lesson — an interrupted save cannot corrupt the last good copy, and loading falls back to the backup automatically. Export → Backup lesson file shares a portable .teachingstudio file; Import lesson backup restores it (TS1, TS2 and TS3 formats all open). Keep the app signing keystore safe: updates must use the same key to install over this app and keep lessons.";break;

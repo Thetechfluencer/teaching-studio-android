@@ -172,6 +172,38 @@ class StudioTools{
    if(d>best){best=d;bestI=i;}}
   if(best>epsilon&&bestI>0){keep[bestI]=true;simplifyRange(pts,a,bestI,epsilon,keep);simplifyRange(pts,bestI,b,epsilon,keep);}
  }
+
+ // v2.6 one-tap Google Meet helpers (pure/testable)
+ static String normalizeMeetInput(String raw){
+  if(raw==null)return null;
+  String v=raw.trim();
+  if(v.isEmpty())return null;
+  // Accept a pasted sentence containing a Meet link by extracting the URL.
+  java.util.regex.Matcher url=java.util.regex.Pattern.compile("(?i)(?:https?://)?(?:www\\.)?meet\\.google\\.com/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#\\s]|$)").matcher(v);
+  String code=null;
+  if(url.find())code=url.group(1).toLowerCase(Locale.US);
+  else{
+   String compact=v.toLowerCase(Locale.US).replaceAll("[\\s-]+","");
+   if(compact.matches("[a-z]{10}"))code=compact.substring(0,3)+"-"+compact.substring(3,7)+"-"+compact.substring(7);
+   else if(v.toLowerCase(Locale.US).matches("[a-z]{3}-[a-z]{4}-[a-z]{3}"))code=v.toLowerCase(Locale.US);
+  }
+  return code==null?null:"https://meet.google.com/"+code;
+ }
+ static String meetCode(String canonicalUrl){
+  String u=normalizeMeetInput(canonicalUrl);
+  return u==null?"":u.substring(u.lastIndexOf('/')+1);
+ }
+ static String meetShareGuide(){
+  return "ONE-TAP GOOGLE MEET TEACHING\n\n"
+   +"1. In Teaching Studio tap LIVE Meet, paste the Meet link or type the code (abc-defg-hij), then tap Join Meet + Teach. The board switches to clean Live Mode and Meet opens.\n"
+   +"2. In Meet, join the meeting and check your microphone.\n"
+   +"3. In Meet tap the three dots / More, then Share screen, then Start sharing. Android may ask you to confirm sharing your whole screen — that confirmation is controlled by Android and Meet, so Teaching Studio cannot tap it for you.\n"
+   +"4. Switch back to Teaching Studio with the Recents button. Students now see this board. Write with the Deco 640.\n"
+   +"5. On the board, the live overlay gives Pen, Eraser, Undo, Redo, previous/next page, Timer, Meet and Exit. The fixed bottom bar also stays visible.\n"
+   +"6. Tap Meet in the overlay anytime to manage participants, chat or stop sharing, then switch back to the board.\n"
+   +"7. To finish: in Meet tap Stop sharing, leave the call, return here and tap Exit in the overlay.\n\n"
+   +"Honest Android limits: Teaching Studio cannot start Meet screen sharing, see participants/chat, mute anyone, or capture Meet internal audio. The overlay lives inside Teaching Studio; it does not float over the Meet app. While sharing, students see everything on your screen, including notifications — turn on Do Not Disturb before class.";
+ }
  static String safeFileName(String title,String suffix){
   String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");
