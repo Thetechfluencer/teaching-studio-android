@@ -30,7 +30,7 @@ class BoardView extends View{
  void redo(){if(redoStack.isEmpty())return;undoStack.push(lesson.serialize());Lesson l=Lesson.parse(redoStack.pop());if(l!=null){lesson=l;selected=null;selection.clear();invalidate();fire();}}
  void fire(){lesson.updated=System.currentTimeMillis();if(listener!=null)listener.changed();}
  void addObj(Obj o){pushUndo();page().objs.add(o);selected=o;selection.clear();selection.add(o);invalidate();fire();}
- void insertText(String t,float size){Obj o=new Obj(Obj.TEXT);o.text=t;o.color=color;o.textSize=size;o.x=wx(getWidth()/2f)-200;o.y=wy(getHeight()/2f)-60;o.w=Math.max(320,t.length()*size*0.62f);o.h=size*1.6f;addObj(o);}
+ void insertText(String t,float size){Obj o=new Obj(Obj.TEXT);o.text=t;o.color=color;o.textSize=size;String[] lines=t.split("\n",-1);int longest=1;for(String line:lines)longest=Math.max(longest,line.length());o.w=Math.max(320,Math.min(980,longest*size*0.62f));o.h=Math.max(size*1.6f,lines.length*size*1.35f);o.x=wx(getWidth()/2f)-o.w/2;o.y=wy(getHeight()/2f)-o.h/2;addObj(o);}
  void insertGraph(String expr){Obj o=new Obj(Obj.GRAPH);o.text=expr;o.color=color;o.x=wx(getWidth()/2f)-320;o.y=wy(getHeight()/2f)-240;o.w=640;o.h=480;addObj(o);}
  float pressureWidth(float base,float p){
   if(!pressureOn||pressureCurve.equals("off"))return base;
@@ -367,7 +367,7 @@ class BoardView extends View{
    }
    if(current!=null){
     Obj done=current;current=null;
-    if(done.type==Obj.SHAPE&&(Math.abs(done.w)<8&&Math.abs(done.h)<8)){done.w=260;done.h=180;}
+    if(done.type==Obj.SHAPE){if(done.w<0){done.x+=done.w;done.w=-done.w;}if(done.h<0){done.y+=done.h;done.h=-done.h;}if(done.w<8&&done.h<8){done.w=260;done.h=180;}}
     page().objs.add(done);selected=done;selection.clear();selection.add(done);fire();
     if(recognizeShapes&&done.type==Obj.STROKE&&listener!=null){
      String shape=Analysis.recognize(done.pts);

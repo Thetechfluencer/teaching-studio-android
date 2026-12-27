@@ -52,6 +52,36 @@ class StudioTools{
   if(value==0)return "0";int exp=(int)Math.floor(Math.log10(Math.abs(value)));double mantissa=value/Math.pow(10,exp);
   return String.format(Locale.US,"%.3f × 10^%d",mantissa,exp);
  }
+ static String workedExample(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  String unit=subject.toLowerCase(Locale.US).contains("math")?"Check: sign, brackets and final value.":"Check: unit, sign/direction and whether the size makes sense.";
+  return "WORKED EXAMPLE — "+topic+"\n"+subject+"\n\n1. Given / known:\n\n2. Formula or method:\n\n3. Substitute carefully:\n\n4. Calculate step by step:\n\n5. Answer:\n\n"+unit+"\nCommon trap:";
+ }
+ static String misconceptionCard(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  return "WATCH OUT — "+topic+"\n"+subject+"\n\nMany students think:\n\nBut actually:\n\nWhy:\n\nQuick check question:\n\nAnswer / mark-scheme point:";
+ }
+ static String[] parseNames(String raw){
+  java.util.ArrayList<String> out=new java.util.ArrayList<>();
+  if(raw!=null)for(String n:raw.split("[,\n;]+")){String v=clean(n,"");if(!v.isEmpty()&&!out.contains(v))out.add(v);}
+  return out.toArray(new String[0]);
+ }
+ static String pickName(String[] names,java.util.Set<String> used,java.util.Random random){
+  if(names==null||names.length==0)return "";
+  java.util.ArrayList<String> pool=new java.util.ArrayList<>();
+  for(String n:names)if(used==null||!used.contains(n))pool.add(n);
+  if(pool.isEmpty())pool.addAll(java.util.Arrays.asList(names));
+  return pool.get((random==null?new java.util.Random():random).nextInt(pool.size()));
+ }
+ static String exitTicket(String subject,String topic){
+  subject=clean(subject,"Lesson");topic=clean(topic,"Today's topic");
+  return "EXIT TICKET — "+topic+"\n"+subject+"\n\n1. One key idea I learned:\n\n2. Answer this independently:\n\n3. Confidence:  1  2  3  4  5\n\n4. I still need help with:";
+ }
+ static String lessonSummary(String student,String subject,String topic,String keyPoints,String homework){
+  student=clean(student,"Student");subject=clean(subject,"Lesson");topic=clean(topic,"today's topic");
+  keyPoints=clean(keyPoints,"We practised the key method and checked common exam traps.");homework=clean(homework,"Complete the practice questions from today's lesson.");
+  return "Hello, this is Praise from Next-Gen Scholars Academy.\n\n"+student+" studied "+topic+" in "+subject+" today.\n\nKey points: "+keyPoints+"\n\nHomework: "+homework+"\n\nPlease send a clear photo of the completed work before our next lesson.";
+ }
  static String safeFileName(String title,String suffix){
   String base=clean(title,"Teaching-Studio").replaceAll("[^A-Za-z0-9]+","-").replaceAll("^-+|-+$","");
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");

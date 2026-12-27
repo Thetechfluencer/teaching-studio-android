@@ -8,7 +8,7 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=5;static final String VERSION_NAME="2.1";
+ static final int VERSION_CODE=6;static final String VERSION_NAME="2.2";
  TextView liveChip;LinearLayout liveNav;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=720;
@@ -84,6 +84,7 @@ public class MainActivity extends Activity{
   btn(topBar,"Tools",v->toolsDialog());
   btn(topBar,"Timer",v->timerDialog());
   btn(topBar,"Lesson Pack",v->lessonPackDialog());
+  btn(topBar,"Class tools",v->classToolsDialog());
   btn(topBar,"Split",v->splitDialog());
   btn(topBar,"Formulas",v->formulaDialog());
   btn(topBar,"Questions",v->questionDialog());
@@ -98,9 +99,9 @@ public class MainActivity extends Activity{
   toolBtns.put("pen",primaryBtn("Pen",v->setTool("pen")));
   toolBtns.put("eraser",primaryBtn("Eraser",v->setTool("eraser")));
   colourBtn=primaryBtn("Colour",v->colourDialog());
-  primaryBtn("Undo",v->board.undo());
-  primaryBtn("Redo",v->board.redo());
-  moreBtn=primaryBtn("More",v->{moreTools=!moreTools;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);});
+  primaryBtn("Undo",v->{board.undo();updateLabels();statusView.setText("Undo");});
+  primaryBtn("Redo",v->{board.redo();updateLabels();statusView.setText("Redo");});
+  moreBtn=primaryBtn("More",v->{moreTools=!moreTools;toolScroll.setVisibility(moreTools?View.VISIBLE:View.GONE);moreBtn.setText(moreTools?"Less":"More");});
   // Secondary bar: scrolls sideways for the rest.
   String[][] tools={{"Lasso","lasso"},{"Fine","fine"},{"Marker","marker"},{"Highlight","highlighter"},{"Pencil","pencil"},{"Brush","brush"},{"Select","select"},{"Pan","pan"},{"Laser","laser"},{"Line","line"},{"Arrow","arrow"},{"Rect","rect"},{"Circle","circle"},{"Triangle","triangle"}};
   for(String[] t:tools)toolBtns.put(t[1],btn(toolBar,t[0],v->setTool(t[1])));
@@ -115,19 +116,19 @@ public class MainActivity extends Activity{
   btn(toolBar,"Add page",v->{board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;board.invalidate();updateLabels();scheduleSave();});
   btn(toolBar,"Pages",v->pagesDialog());
   btn(toolBar,"Background",v->backgroundDialog());
-  btn(toolBar,"Zoom +",v->{board.scale=Math.min(8,board.scale*1.25f);board.invalidate();});
-  btn(toolBar,"Zoom -",v->{board.scale=Math.max(0.15f,board.scale/1.25f);board.invalidate();});
-  btn(toolBar,"Fit",v->board.fit());
+  btn(toolBar,"Zoom +",v->{board.scale=Math.min(8,board.scale*1.25f);board.invalidate();updateLabels();});
+  btn(toolBar,"Zoom -",v->{board.scale=Math.max(0.15f,board.scale/1.25f);board.invalidate();updateLabels();});
+  btn(toolBar,"Fit",v->{board.fit();updateLabels();});
   btn(toolBar,"Clear",v->confirm("Clear this page?","All objects on this page will be removed. Undo can restore them.",()->{board.pushUndo();board.page().objs.clear();board.selected=null;board.invalidate();scheduleSave();}));
  }
  void buildHome(){
   homePanel=new LinearLayout(this);homePanel.setOrientation(LinearLayout.VERTICAL);homePanel.setPadding(dp(18),dp(14),dp(18),dp(14));
-  TextView h=new TextView(this);h.setText("Professional Teaching Studio\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
+  TextView h=new TextView(this);h.setText("Professional Teaching Studio v"+VERSION_NAME+"\nGalaxy A07 + XP-Pen Deco 640 • Offline");h.setTextSize(24);h.setTypeface(Typeface.DEFAULT_BOLD);homePanel.addView(h);
   TextView s=new TextView(this);s.setText("Write with finger, stylus or Deco 640. Two fingers pan/zoom. Everything autosaves on this phone.");s.setTextSize(15);s.setPadding(0,10,0,16);homePanel.addView(s);
-  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
+  String[][] items={{"New Whiteboard","new"},{"My Lessons","lessons"},{"PDF Studio — import & annotate","pdf"},{"Slide Studio — PDF / images / PPTX text","slides"},{"Recording Studio","record"},{"Teaching Tools — Maths, Physics, Chemistry","tools"},{"Templates","templates"},{"Live Teaching Mode (Google Meet)","live"},{"Input Diagnostics — Deco 640","diag"},{"Timer / countdown","timer"},{"Split screen — reference page","split"},{"Formula library","formulas"},{"Question bank","questions"},{"Voice notes","voice"},{"Lesson details — student, subject, title","details"},{"Deco 640 setup wizard","deco"},{"Equation balancer","balancer"},{"Chemistry calculations","chemcalc"},{"PDF studio — thumbnails, search, bookmarks","pdfstudio"},{"Lesson Pack generator — objectives, starter, practice, exit check","pack"},{"Homework & parent report — copy or WhatsApp","report"},{"Quick quiz timer","quiz"},{"Unit converter, significant figures & standard form","units"},{"Exam Focus Mode — clean board","focus"},{"Worked example scaffold","worked"},{"Misconception / exam trap card","trap"},{"Random student picker — fair, no repeats","picker"},{"Exit ticket","exit"},{"Answer cover — hide then reveal","cover"},{"Lesson summary for parent / WhatsApp","summary"},{"Help & guides (offline)","help"},{"Check for updates (GitHub)","update"},{"Settings","settings"},{"Close home — start writing","close"}};
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);homePanel.addView(scroll);
   for(String[] it:items){Button b=new Button(this);b.setText(it[0]);b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(52));styleBtn(b,false);b.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);b.setPadding(dp(16),dp(4),dp(16),dp(4));list.addView(b);
-   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "help":helpDialog();break;}});}
+   b.setOnClickListener(v->{showHome(false);switch(it[1]){case "new":newLesson();break;case "lessons":lessonsDialog();break;case "pdf":pickFile(REQ_PDF,"application/pdf");break;case "slides":pickFile(REQ_SLIDES,"*/*");break;case "record":recordDialog();break;case "tools":toolsDialog();break;case "templates":templatesDialog();break;case "live":liveDialog();break;case "diag":diagnosticsDialog();break;case "settings":settingsDialog();break;case "timer":timerDialog();break;case "split":splitDialog();break;case "formulas":formulaDialog();break;case "questions":questionDialog();break;case "voice":voiceDialog();break;case "details":lessonDetailsDialog();break;case "update":checkUpdates(true);break;case "deco":decoWizard();break;case "balancer":balancerDialog();break;case "chemcalc":chemCalcDialog();break;case "pdfstudio":pdfStudioDialog();break;case "pack":lessonPackDialog();break;case "report":homeworkReportDialog();break;case "quiz":quickQuizDialog();break;case "units":unitToolsDialog();break;case "focus":setFocusMode(true);break;case "worked":insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;case "trap":insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;case "picker":studentPickerDialog();break;case "exit":insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;case "cover":answerCover();break;case "summary":lessonSummaryDialog();break;case "help":helpDialog();break;}});}
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);lp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(homePanel,lp);
  }
  void showHome(boolean show){homePanel.setVisibility(show?View.VISIBLE:View.GONE);}
@@ -149,7 +150,7 @@ public class MainActivity extends Activity{
   else if(t.equals("highlighter")){board.strokeWidth=26;board.alpha=0.35f;}
   else if(t.equals("pencil")){board.strokeWidth=3;board.alpha=0.75f;}
   else if(t.equals("brush")){board.strokeWidth=14;board.alpha=0.85f;}
-  else if(t.equals("pen")){board.strokeWidth=5;board.alpha=1;}
+  else if(t.equals("pen")){board.strokeWidth=prefs().getFloat("penSize",5);board.alpha=1;}
   currentTool=t;refreshToolButtons();prefs().edit().putString("tool",t).putFloat("size",board.strokeWidth).apply();showHome(false);
  }
  void updateLabels(){titleView.setText(board.lesson.title+"  •  "+board.lesson.subject+(board.lesson.student==null||board.lesson.student.isEmpty()?"":"  •  "+board.lesson.student));pageView.setText("Page "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+"  •  "+Math.round(board.scale*100)+"%");}
@@ -187,7 +188,7 @@ public class MainActivity extends Activity{
    if(w==0){saveLesson();board.setLesson(l);updateLabels();showHome(false);}
    else if(w==1){EditText e=new EditText(this);e.setText(l.title);new AlertDialog.Builder(this).setTitle("Rename").setView(e).setPositiveButton("Save",(dd,ww)->{l.title=e.getText().toString();Lesson cur=board.lesson;board.lesson=l;saveLesson();board.lesson=cur;updateLabels();}).setNegativeButton("Cancel",null).show();}
    else if(w==2){Lesson c=Lesson.parse(l.serialize());c.id=String.valueOf(System.currentTimeMillis());c.title=l.title+" copy";Lesson cur=board.lesson;board.lesson=c;saveLesson();board.lesson=cur;toast("Duplicated");}
-   else confirm("Delete lesson?","\""+l.title+"\" will be deleted from this phone.",()->{new File(lessonDir(),l.id+".ts").delete();toast("Deleted");});
+   else confirm("Delete lesson?","\""+l.title+"\" will be deleted from this phone.",()->{new File(lessonDir(),l.id+".ts").delete();new File(lessonDir(),l.id+".bak").delete();if(board.lesson.id.equals(l.id)){Lesson fresh=new Lesson();fresh.title="Untitled lesson";board.setLesson(fresh);saveLesson();updateLabels();}toast("Deleted");});
   }).show();
  }
  void confirm(String title,String msg,Runnable r){new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("Yes",(d,w)->r.run()).setNegativeButton("Cancel",null).show();}
@@ -198,7 +199,7 @@ public class MainActivity extends Activity{
  }
  void sizeDialog(){
   SeekBar s=new SeekBar(this);s.setMax(60);s.setProgress((int)board.strokeWidth);
-  new AlertDialog.Builder(this).setTitle("Pen size").setView(s).setPositiveButton("Done",(d,w)->{board.strokeWidth=Math.max(1,s.getProgress());prefs().edit().putFloat("size",board.strokeWidth).apply();}).show();
+  new AlertDialog.Builder(this).setTitle("Pen size").setView(s).setPositiveButton("Done",(d,w)->{board.strokeWidth=Math.max(1,s.getProgress());prefs().edit().putFloat("size",board.strokeWidth).putFloat("penSize",board.strokeWidth).apply();toast("Pen size "+Math.round(board.strokeWidth));}).show();
  }
  void textDialog(String preset){
   EditText e=new EditText(this);e.setText(preset);e.setHint("Type text, equation or chemical formula");e.setMinLines(3);
@@ -383,13 +384,13 @@ public class MainActivity extends Activity{
  }
  int slideNum(String s){try{return Integer.parseInt(s.replaceAll("\\D+",""));}catch(Exception e){return 0;}}
  void toolsDialog(){
-  String[] acts={"Mathematics toolbox","Physics toolbox","Chemistry toolbox","Periodic table (118 elements)","Graphing calculator (multi-graph)","Scientific calculator","Formula library (searchable)","Question bank (search & filters)","Chemical equation balancer","Chemistry calculation assistant","Lesson Pack generator","Homework & parent report","Quick quiz timer","Unit converter & significant figures","Exam Focus Mode","Timer / countdown","Split screen","Voice notes","Symbols & Greek letters","Selected object / multi-select","Templates","PDF studio","Deco 640 setup wizard","Help & guides"};
+  String[] acts={"Mathematics toolbox","Physics toolbox","Chemistry toolbox","Periodic table (118 elements)","Graphing calculator (multi-graph)","Scientific calculator","Formula library (searchable)","Question bank (search & filters)","Chemical equation balancer","Chemistry calculation assistant","Lesson Pack generator","Homework & parent report","Quick quiz timer","Unit converter & significant figures","Exam Focus Mode","Timer / countdown","Split screen","Voice notes","Symbols & Greek letters","Selected object / multi-select","Templates","PDF studio","Deco 640 setup wizard","Class tools — worked example, trap card, picker, exit ticket","Help & guides"};
   new AlertDialog.Builder(this).setTitle("Teaching Tools").setItems(acts,(d,w)->{
    switch(w){case 0:mathsDialog();break;case 1:physicsDialog();break;case 2:chemistryDialog();break;case 3:periodicDialog();break;
     case 4:graphDialog();break;case 5:calculatorDialog();break;case 6:formulaDialog();break;case 7:questionDialog();break;
     case 8:balancerDialog();break;case 9:chemCalcDialog();break;case 10:lessonPackDialog();break;case 11:homeworkReportDialog();break;case 12:quickQuizDialog();break;case 13:unitToolsDialog();break;case 14:setFocusMode(true);break;case 15:timerDialog();break;case 16:splitDialog();break;
     case 17:voiceDialog();break;case 18:symbolsDialog();break;case 19:selectedDialog();break;case 20:templatesDialog();break;
-    case 21:pdfStudioDialog();break;case 22:decoWizard();break;default:helpDialog();}
+    case 21:pdfStudioDialog();break;case 22:decoWizard();break;case 23:classToolsDialog();break;default:helpDialog();}
   }).show();
  }
 
@@ -419,6 +420,44 @@ public class MainActivity extends Activity{
    .setNegativeButton("Cancel",null).show();
  }
  void shareText(String text,String pkg){try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);if(pkg!=null)i.setPackage(pkg);startActivity(Intent.createChooser(i,"Send report"));}catch(Exception e){try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"Send report"));}catch(Exception ex){toast("No app available to share");}}}
+ void insertTeachingCard(String text){board.insertText(text,38);setTool("select");showHome(false);toast("Inserted — drag to position, write over it with Pen");}
+ void answerCover(){Obj o=new Obj(Obj.SHAPE);o.shape="rect";o.color=Color.rgb(13,27,48);o.width=6;o.alpha=1;o.w=720;o.h=300;o.x=board.wx(board.getWidth()/2f)-360;o.y=board.wy(board.getHeight()/2f)-150;o.caption="Answer cover — select and drag away to reveal";board.addObj(o);board.insertText("ANSWER HIDDEN\nThink first. Reveal after trying.",42);setTool("select");showHome(false);toast("Answer cover added — drag it away to reveal");}
+ void classToolsDialog(){
+  String[] acts={"Worked example scaffold","Misconception / exam trap card","Random student picker — fair, no repeats","Exit ticket","Answer cover — hide then reveal","Lesson summary for parent / WhatsApp","Quick quiz timer","Exam Focus Mode"};
+  new AlertDialog.Builder(this).setTitle("Class tools").setItems(acts,(d,w)->{switch(w){
+   case 0:insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;
+   case 1:insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;
+   case 2:studentPickerDialog();break;
+   case 3:insertTeachingCard(StudioTools.exitTicket(board.lesson.subject,board.lesson.title));break;
+   case 4:answerCover();break;
+   case 5:lessonSummaryDialog();break;
+   case 6:quickQuizDialog();break;
+   default:setFocusMode(true);}}).show();
+ }
+ void studentPickerDialog(){
+  EditText names=field("Student names, one per line or separated by commas",prefs().getString("pickerNames",""));names.setMinLines(5);
+  new AlertDialog.Builder(this).setTitle("Random student picker").setMessage("Fair picker: nobody repeats until everyone has had a turn.").setView(form(names))
+   .setPositiveButton("Pick student",(d,w)->{String raw=names.getText().toString();prefs().edit().putString("pickerNames",raw).apply();
+    String[] list=StudioTools.parseNames(raw);if(list.length==0){toast("Add at least one student name");return;}
+    java.util.HashSet<String> used=new java.util.HashSet<>(Arrays.asList(prefs().getString("pickerUsed","").split("\n")));
+    if(used.size()>=list.length)used.clear();
+    String picked=StudioTools.pickName(list,used,new Random());used.add(picked);
+    prefs().edit().putString("pickerUsed",TextUtils.join("\n",used)).apply();
+    board.insertText("Your turn:\n"+picked,64);setTool("select");showHome(false);toast("Picked: "+picked+" ("+used.size()+"/"+list.length+")");})
+   .setNeutralButton("Reset turns",(d,w)->{prefs().edit().remove("pickerUsed").apply();toast("Picker reset");})
+   .setNegativeButton("Cancel",null).show();
+ }
+ void lessonSummaryDialog(){
+  EditText student=field("Student name",board.lesson.student);EditText subject=field("Subject",board.lesson.subject);EditText topic=field("Topic taught",board.lesson.title);
+  EditText points=field("Key points learned","");EditText homework=field("Homework","");
+  new AlertDialog.Builder(this).setTitle("Lesson summary").setView(form(student,subject,topic,points,homework))
+   .setPositiveButton("Create summary",(d,w)->{String text=StudioTools.lessonSummary(student.getText().toString(),subject.getText().toString(),topic.getText().toString(),points.getText().toString(),homework.getText().toString());
+    new AlertDialog.Builder(this).setTitle("Ready to send").setMessage(text)
+     .setPositiveButton("WhatsApp",(dd,ww)->shareText(text,"com.whatsapp"))
+     .setNeutralButton("Copy",(dd,ww)->{ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("Lesson summary",text));toast("Summary copied");})
+     .setNegativeButton("Share",(dd,ww)->shareText(text,null)).show();})
+   .setNegativeButton("Cancel",null).show();
+ }
  void quickQuizDialog(){
   String[] acts={"5 questions • 1 minute each","10 questions • 1 minute each","10 questions • 2 minutes each","20 questions • 2 minutes each","Custom questions and seconds…"};
   new AlertDialog.Builder(this).setTitle("Quick quiz timer").setItems(acts,(d,w)->{
@@ -1295,7 +1334,7 @@ public class MainActivity extends Activity{
    }catch(Exception e){handler.post(()->toast("Update download failed: "+e.getMessage()));}
   }).start();
  }
- public void onBackPressed(){if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
+ public void onBackPressed(){if(focusMode)setFocusMode(false);else if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
  // ---------- v2.0 additions ----------
  void balancerDialog(){
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));

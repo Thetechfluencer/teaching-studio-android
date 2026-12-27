@@ -136,6 +136,13 @@ public class TestMain{
   check("sig figs",StudioTools.significantFigures(12345,3).equals("12300")&&StudioTools.significantFigures(0.004567,2).equals("0.0046"));
   check("standard form",StudioTools.standardForm(45600).startsWith("4.560"));
   check("safe filename",StudioTools.safeFileName("Waves: speed/time?","PDF export").equals("Waves-speed-time-PDF-export"));
+  check("worked example scaffold",StudioTools.workedExample("Physics","Waves").contains("Substitute carefully"));
+  check("misconception card",StudioTools.misconceptionCard("Chemistry","Acids").contains("But actually"));
+  check("parse names dedupes",StudioTools.parseNames("Ada, Bola\nAda; Chidi").length==3);
+  java.util.HashSet<String> usedNames=new java.util.HashSet<>(Arrays.asList("Ada","Bola"));
+  check("picker avoids repeats",StudioTools.pickName(new String[]{"Ada","Bola","Chidi"},usedNames,new Random(1)).equals("Chidi"));
+  check("exit ticket",StudioTools.exitTicket("Maths","Algebra").contains("Confidence"));
+  check("lesson summary",StudioTools.lessonSummary("Ada","Physics","Waves","","Q1-5").contains("Ada studied Waves"));
 
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);

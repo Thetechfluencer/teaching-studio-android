@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "2.1",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.1.apk.b64",
-  "sha256": "6e02f46150452d3e41047357be10e966fcd9b37f2519d19ae3fac8260e238efd",
-  "notes": "v2.1: Lesson Pack generator (objectives/starter/teach/practice/exit check), homework and parent report for WhatsApp/copy/share, quick quiz timer, unit converter with significant figures and standard form, Exam Focus Mode with visible exit. All v2.0 features preserved."
+  "versionCode": 6,
+  "versionName": "2.2",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v2.2.apk.b64",
+  "sha256": "323a6c1e832aa553b55dc37fec3272fc8d07026a39e25d6a21eb38da3ed63671",
+  "notes": "v2.2: Class tools - worked example scaffold, misconception/trap card, fair random student picker, exit ticket, answer cover, lesson summary for WhatsApp. Basics fixed: Back exits focus, More/Less sync, zoom labels, pen size remembered, text sizing, shape direction, safe delete. All v2.1 features preserved."
 }
