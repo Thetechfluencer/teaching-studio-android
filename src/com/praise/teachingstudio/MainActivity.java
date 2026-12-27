@@ -8,10 +8,10 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=18;static final String VERSION_NAME="3.4";
+ static final int VERSION_CODE=19;static final String VERSION_NAME="3.5";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
- int recordQuality=720;boolean recMic=true,recHevc=false,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=128;
+ int recordQuality=1080;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   // v3.1: landscape by default so writing is large; Settings can release it.
@@ -41,7 +41,14 @@ public class MainActivity extends Activity{
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
-  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",720);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",false);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",128);
+  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);
+  // v3.5 one-time quality-first migration (Praise: recording must not stop,
+  // large clear file, efficient codec, no compressor needed afterwards).
+  if(!prefs().getBoolean("qualityFirstV35",false)){
+   recordQuality=1080;recHevc=true;recAudioKbps=192;recFps=30;recMaxMin=0;
+   prefs().edit().putBoolean("qualityFirstV35",true).putInt("quality",1080).putBoolean("recHevc",true)
+    .putInt("recAudioKbps",192).putInt("recFps",30).putInt("recMaxMin",0).apply();
+  }
   board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
   board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
   board.tiltOn=prefs().getBoolean("tiltOn",true);board.predictionOn=prefs().getBoolean("predictionOn",true);board.decoProfile=prefs().getString("decoProfile","best");
@@ -980,6 +987,7 @@ public class MainActivity extends Activity{
    acts.add("Auto-stop: "+(recMaxMin==0?"never":recMaxMin+" minutes")+" — tap to change");keys.add("max");
    acts.add("Floating controls over other apps: "+(recFloating?"ON":"OFF")+" — tap to change");keys.add("floating");
   }
+  if(!rec&&!cd){acts.add("Keep recording unstoppable — allow unrestricted battery");keys.add("battery");}
   acts.add("My recordings — play / share / delete");keys.add("library");
   acts.add("Storage: "+freeMb+" MB free (~"+String.format(Locale.US,"%.1f",RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0))+" MB per minute)");keys.add("storage");
   acts.add("Recording guide & honest limits");keys.add("guide");
@@ -991,13 +999,13 @@ public class MainActivity extends Activity{
      case "resume":serviceAction("RESUME");handler.postDelayed(this::recordDialog,350);break;
      case "mark":serviceAction("MARK");handler.postDelayed(this::recordDialog,350);break;
      case "stop":serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);break;
-     case "quality":{String[] o={"Low — 480p, smallest file, cooler phone","Standard — 720p (recommended for lessons)","High — 1080p, sharpest writing","Native — full screen size, largest file"};
+     case "quality":{String[] o={"480p — small file","720p — clear, smaller file","1080p — large, very clear (recommended, no compressor needed)","Native — full screen size, largest and clearest"};
        new AlertDialog.Builder(this).setTitle("Recording quality").setItems(o,(dd,ww)->{recordQuality=ww==0?480:ww==1?720:ww==2?1080:0;prefs().edit().putInt("quality",recordQuality).apply();recordDialog();}).show();break;}
      case "fps":{String[] o={"24 fps — smaller file, fine for board writing","30 fps — smooth (recommended)","60 fps — smoothest, largest file, hotter phone"};
        new AlertDialog.Builder(this).setTitle("Frame rate").setItems(o,(dd,ww)->{recFps=ww==0?24:ww==1?30:60;prefs().edit().putInt("recFps",recFps).apply();recordDialog();}).show();break;}
      case "mic":{String[] o={"Microphone ON — clear voice (128 kbps)","Microphone ON — studio voice (192 kbps)","Microphone OFF — silent screen video"};
        new AlertDialog.Builder(this).setTitle("Microphone").setItems(o,(dd,ww)->{recMic=ww<2;recAudioKbps=ww==1?192:128;prefs().edit().putBoolean("recMic",recMic).putInt("recAudioKbps",recAudioKbps).apply();recordDialog();}).show();break;}
-     case "codec":{String[] o={"H.264 — plays on every phone, WhatsApp and YouTube","HEVC — about 35% smaller file (needs a phone that supports it; falls back to H.264 automatically)"};
+     case "codec":{String[] o={"H.264 — plays everywhere, larger file","HEVC — efficient codec: same clarity, about 35% smaller, no compressor needed (recommended; falls back to H.264 automatically)"};
        new AlertDialog.Builder(this).setTitle("Video codec").setItems(o,(dd,ww)->{recHevc=ww==1;prefs().edit().putBoolean("recHevc",recHevc).apply();recordDialog();}).show();break;}
      case "countdown":{String[] o={"No countdown — start immediately","3 seconds — get your board ready (recommended)","5 seconds","10 seconds"};
        new AlertDialog.Builder(this).setTitle("Countdown").setItems(o,(dd,ww)->{recCountdown=ww==0?0:ww==1?3:ww==2?5:10;prefs().edit().putInt("recCountdown",recCountdown).apply();recordDialog();}).show();break;}
@@ -1011,9 +1019,16 @@ public class MainActivity extends Activity{
         try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("Open Settings → Apps → Teaching Studio → Display over other apps");}
        }else recordDialog();
        break;
+     case "battery":{
+       PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
+       if(pm!=null&&pm.isIgnoringBatteryOptimizations(getPackageName()))toast("Already unrestricted — recording will not be stopped by battery saver");
+       else{toast("Tap Allow so battery saver never stops a lesson recording");
+        try{startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,Uri.parse("package:"+getPackageName())));}
+        catch(Exception e){try{startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception e2){toast("Open Settings → Apps → Teaching Studio → Battery → Unrestricted");}}}
+       break;}
      case "library":recordingsLibrary();break;
-     case "storage":toast(freeMb+" MB free. At this preset you can record about "+Math.max(0,(freeMb-150))/Math.max(1,Math.round(RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0)))+" minutes.");recordDialog();break;
-     default:new AlertDialog.Builder(this).setTitle("Recording Studio guide").setMessage("Recordings save as MP4 in Movies/TeachingStudio, named after your lesson. Android always shows its own screen-capture permission and recording indicator — that is Android protecting you.\n\nWhile recording you can Pause/Resume, drop chapter Markers at key moments, and Stop & save from here, from the notification, or from the floating pill (turn it on above). The timer excludes paused time. Recording auto-saves safely if storage runs low, and a failed or under-2-second recording never leaves a corrupt file in your gallery.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — Android does not give this app that audio. Your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.\n\nFor YouTube/WhatsApp, Standard 720p at 30 fps H.264 is the sweet spot: sharp writing, small file.").setPositiveButton("OK",null).show();
+     case "storage":toast(freeMb+" MB free. At this preset you can record about "+Math.max(0,(freeMb-400))/Math.max(1,Math.round(RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0)))+" minutes.");recordDialog();break;
+     default:new AlertDialog.Builder(this).setTitle("Recording Studio guide").setMessage("Recordings save as MP4 in Movies/TeachingStudio, named after your lesson. Android always shows its own screen-capture permission and recording indicator — that is Android protecting you.\n\nWhile recording you can Pause/Resume, drop chapter Markers at key moments, and Stop & save from here, from the notification, or from the floating pill (turn it on above). The timer excludes paused time. Recording auto-saves safely if storage runs low, and a failed or under-2-second recording never leaves a corrupt file in your gallery.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — Android does not give this app that audio. Your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.\n\nDefault is quality-first: 1080p HEVC at 30 fps with 192 kbps voice — a large, very clear file using an efficient codec, so no compressor is needed afterwards. Recording never auto-stops by default, holds a wake lock, and safely rolls into a new Part file every 30 minutes without stopping your lesson, so even a phone crash cannot destroy a long recording. For unstoppable recording also allow unrestricted battery for Teaching Studio in Settings.").setPositiveButton("OK",null).show();
     }
    }).show();
  }
@@ -1027,6 +1042,10 @@ public class MainActivity extends Activity{
   m.append(RecordingService.lastName).append("\nDuration: ").append(RecorderLogic.fmtClock(RecordingService.lastDurationMs))
    .append("\nSize: ").append(RecorderLogic.fmtSize(RecordingService.lastSizeBytes))
    .append("\nSaved in Movies/TeachingStudio");
+  if(RecordingService.partNames.size()>1){
+   m.append("\n\nLong lesson saved in ").append(RecordingService.partNames.size()).append(" parts (recording never stopped):");
+   for(String pn:RecordingService.partNames)m.append("\n• ").append(pn);
+  }
   if(!RecordingService.markers.isEmpty()){
    m.append("\n\nChapter markers (paste into a YouTube description):");
    for(int i=0;i<RecordingService.markers.size();i++)

@@ -11,12 +11,14 @@ class RecorderLogic{
   w=Math.max(320,w/2*2);h=Math.max(240,h/2*2);
   return new int[]{w,h};
  }
- // Smart bitrate: ~0.09 bits/pixel/frame for board content (mostly static, sharp text),
- // clamped so files stay small but writing stays crisp. HEVC needs ~35% less.
+ // Quality-first bitrate (Praise: large, clear file; efficient codec so no
+ // compressor is needed afterwards). HEVC delivers the same clarity at
+ // roughly 35% fewer bits than H.264, so 1080p HEVC stays uploadable
+ // while handwriting, diagrams and small text remain razor sharp.
  static int smartBitrate(int w,int h,int fps,boolean hevc){
-  double bpp=hevc?0.058:0.09;
+  double bpp=hevc?0.085:0.13;
   long br=Math.round((double)w*h*Math.max(10,fps)*bpp);
-  return (int)Math.max(600000,Math.min(12000000,br));
+  return (int)Math.max(800000,Math.min(20000000,br));
  }
  static long estimateBytes(int videoBitrate,int audioBitrate,long ms){
   if(ms<=0)return 0;
@@ -49,9 +51,15 @@ class RecorderLogic{
   long end=paused&&pauseStart>0?pauseStart:now;
   return Math.max(0,end-startedAt-Math.max(0,pausedAccum));
  }
- // Storage guard: refuse to start under 150 MB free; auto-stop under 120 MB free.
- static boolean canStart(long freeBytes){return freeBytes>150L*1048576L;}
- static boolean mustStopForStorage(long freeBytes){return freeBytes<120L*1048576L;}
+ // Storage guard: quality-first files are large, so require 400 MB free to
+ // start; during recording, only save-and-stop at the last 40 MB so a long
+ // lesson is never cut early, yet the file is always finalised safely.
+ static boolean canStart(long freeBytes){return freeBytes>400L*1048576L;}
+ static boolean mustStopForStorage(long freeBytes){return freeBytes<40L*1048576L;}
+ static boolean warnStorage(long freeBytes){return freeBytes<800L*1048576L;}
+ // Safety rollover: a fresh Part file every 30 minutes protects a long
+ // lesson (a crash/battery death can only ever affect the current part).
+ static final long SEGMENT_MS=30L*60L*1000L;
  static boolean tooShort(long elapsedMs){return elapsedMs<1200;}
  static String presetLabel(int quality,int fps,boolean hevc,int videoBitrate,int audioBitrate){
   String q=quality<=0?"Native":quality+"p";

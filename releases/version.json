@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "3.4",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.4.apk.b64",
-  "sha256": "01b508e06e5dbaf25da0c1671da3965af54bfebb2508f0b661107facd354763a",
-  "notes": "v3.4 Recording Studio: true 480/720/1080p/Native, 24/30/60fps, H.264/HEVC, mic on/off, countdown, pause timer, chapter markers, floating controls, notification controls, auto-stop, low-storage protection, recordings library. 178 tests passed."
+  "versionCode": 19,
+  "versionName": "3.5",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.5.apk.b64",
+  "sha256": "9f562c7886e37712366f029d70c47527a57e8091d77ad0647cd67c6fa2a3007d",
+  "notes": "v3.5 unstoppable quality-first recording: 1080p HEVC efficient codec, large clear file no compressor needed, wake lock, unrestricted-battery option, seamless 30-min Part rollover, never auto-stops by default. 180 tests passed."
 }

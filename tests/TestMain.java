@@ -250,7 +250,7 @@ public class TestMain{
   check("v34 scaled native even",RecorderLogic.scaledSize(2401,1081,0)[0]==2400&&RecorderLogic.scaledSize(2401,1081,0)[1]==1080);
   check("v34 scaled never upscale",RecorderLogic.scaledSize(1280,720,1080)[0]==1280&&RecorderLogic.scaledSize(1080,2400,720)[1]==1600);
   check("v34 bitrate hevc smaller",RecorderLogic.smartBitrate(1280,720,30,true)<RecorderLogic.smartBitrate(1280,720,30,false));
-  check("v34 bitrate clamped",RecorderLogic.smartBitrate(3840,2160,60,false)<=12000000&&RecorderLogic.smartBitrate(320,240,10,false)>=600000);
+  check("v34 bitrate clamped",RecorderLogic.smartBitrate(3840,2160,60,false)<=20000000&&RecorderLogic.smartBitrate(320,240,10,false)>=800000);
   check("v34 estimate 10min",RecorderLogic.estimateBytes(3500000,128000,600000)>260_000_000L&&RecorderLogic.estimateBytes(3500000,128000,600000)<285_000_000L);
   check("v34 clock",RecorderLogic.fmtClock(65000).equals("1:05")&&RecorderLogic.fmtClock(3661000).equals("1:01:01"));
   check("v34 size",RecorderLogic.fmtSize(5242880).equals("5.0 MB"));
@@ -258,9 +258,11 @@ public class TestMain{
   check("v34 sanitize empty",RecorderLogic.sanitize("***").equals("Lesson"));
   check("v34 elapsed excludes pause",RecorderLogic.elapsed(1000,5000,0,false,16000)==10000);
   check("v34 elapsed while paused",RecorderLogic.elapsed(1000,0,11000,true,99000)==10000);
-  check("v34 storage guards",!RecorderLogic.canStart(100L*1048576)&&RecorderLogic.canStart(500L*1048576)&&RecorderLogic.mustStopForStorage(50L*1048576));
+  check("v35 storage guards",!RecorderLogic.canStart(300L*1048576)&&RecorderLogic.canStart(900L*1048576)&&RecorderLogic.mustStopForStorage(30L*1048576)&&!RecorderLogic.mustStopForStorage(200L*1048576));
   check("v34 too short",RecorderLogic.tooShort(500)&&!RecorderLogic.tooShort(5000));
   check("v34 preset label",RecorderLogic.presetLabel(720,30,false,2500000,128000).contains("720p")&&RecorderLogic.presetLabel(0,30,true,2500000,0).contains("HEVC"));
+  check("v35 1080p hevc clear bitrate",RecorderLogic.smartBitrate(2400,1080,30,true)>6000000);
+  check("v35 segment 30min",RecorderLogic.SEGMENT_MS==1800000L);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

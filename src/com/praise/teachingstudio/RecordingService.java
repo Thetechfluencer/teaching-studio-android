@@ -2,7 +2,7 @@ package com.praise.teachingstudio;
 import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.database.Cursor;import android.graphics.PixelFormat;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.provider.Settings;import android.util.DisplayMetrics;import android.view.*;import android.widget.*;
 import java.io.File;import java.text.SimpleDateFormat;import java.util.*;
 /**
- * v3.4 Recording Studio engine.
+ * v3.5 Recording Studio engine (quality-first, unstoppable).
  * Transparent, user-initiated screen recording (MediaProjection + MediaRecorder):
  * countdown, pause/resume with pause-excluded timer, chapter markers, floating
  * control pill, notification Pause/Mark/Stop, mic on/off, H.264/HEVC, smart
@@ -18,11 +18,15 @@ public class RecordingService extends Service{
  static int curWidth=0,curHeight=0,curBitrate=0,curAudioBitrate=0,curFps=30;
  static boolean curHevc=false,curMic=true;
  static final ArrayList<Long> markers=new ArrayList<>();
+ static final ArrayList<String> partNames=new ArrayList<>();
+ static int partNumber=1;
  MediaProjection projection;VirtualDisplay vd;MediaRecorder rec;ParcelFileDescriptor pfd;Uri outUri;
  Handler handler=new Handler(Looper.getMainLooper());
  View overlay;WindowManager wm;TextView overlayTimer;Button overlayPause;
- Runnable autoStop,storageWatch,countdownTick,overlayTick;
- long maxDurationMs=0;int countdownLeft=0;
+ Runnable autoStop,storageWatch,countdownTick,overlayTick,rollover;
+ long maxDurationMs=0;int countdownLeft=0;boolean storageWarned=false;
+ String baseName="Lesson";int densityDpi=320;
+ PowerManager.WakeLock wakeLock;
  Intent pendingIntent;
  public IBinder onBind(Intent i){return null;}
  static long elapsedMs(){return recording?RecorderLogic.elapsed(startedAt,pausedAccum,pauseStart,paused,System.currentTimeMillis()):0;}
@@ -55,9 +59,21 @@ public class RecordingService extends Service{
   return START_STICKY;
  }
  void startFg(Notification n){
-  if(Build.VERSION.SDK_INT>=29)startForeground(7,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-  else startForeground(7,n);
+  if(Build.VERSION.SDK_INT>=29){
+   int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+   boolean mic=pendingIntent==null||pendingIntent.getBooleanExtra("mic",true);
+   if(mic&&Build.VERSION.SDK_INT>=30)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+   startForeground(7,n,type);
+  }else startForeground(7,n);
  }
+ void acquireWakeLock(){
+  try{
+   PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
+   wakeLock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"TeachingStudio:recording");
+   wakeLock.setReferenceCounted(false);wakeLock.acquire(6L*60L*60L*1000L);
+  }catch(Exception ignored){}
+ }
+ void releaseWakeLock(){try{if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();}catch(Exception ignored){}wakeLock=null;}
  void toast(String s){handler.post(()->Toast.makeText(this,s,Toast.LENGTH_SHORT).show());}
  void begin(){
   try{
@@ -65,10 +81,10 @@ public class RecordingService extends Service{
    long free=getFilesDir().getFreeSpace();
    if(!RecorderLogic.canStart(free))throw new IllegalStateException("Not enough storage ("+RecorderLogic.fmtSize(free)+" free). Free space, then record.");
    int code=intent.getIntExtra("code",0);Intent data=intent.getParcelableExtra("data");
-   int quality=intent.getIntExtra("quality",720);curFps=intent.getIntExtra("fps",30);
+   int quality=intent.getIntExtra("quality",1080);curFps=intent.getIntExtra("fps",30);
    curMic=intent.getBooleanExtra("mic",true);
-   curAudioBitrate=curMic?intent.getIntExtra("audioBitrate",128000):0;
-   boolean wantHevc=intent.getBooleanExtra("hevc",false);
+   curAudioBitrate=curMic?intent.getIntExtra("audioBitrate",192000):0;
+   boolean wantHevc=intent.getBooleanExtra("hevc",true);
    boolean floating=intent.getBooleanExtra("floating",false);
    maxDurationMs=intent.getLongExtra("maxMs",0);
    String title=intent.getStringExtra("title");
@@ -82,49 +98,92 @@ public class RecordingService extends Service{
    curHevc=wantHevc&&hevcEncoderAvailable();
    int bitrate=intent.getIntExtra("bitrate",0);
    curBitrate=bitrate>0?bitrate:RecorderLogic.smartBitrate(curWidth,curHeight,curFps,curHevc);
-   String name=RecorderLogic.sanitize(title)+"_"+new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date())+".mp4";
-   ContentValues cv=new ContentValues();
-   cv.put(MediaStore.Video.Media.DISPLAY_NAME,name);
-   cv.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");
-   cv.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/TeachingStudio");
-   cv.put(MediaStore.Video.Media.IS_PENDING,1);
-   outUri=getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);
-   if(outUri==null)throw new IllegalStateException("Could not create the recording file");
-   pfd=getContentResolver().openFileDescriptor(outUri,"w");
-   if(pfd==null)throw new IllegalStateException("Could not open the recording file");
-   rec=Build.VERSION.SDK_INT>=31?new MediaRecorder(this):new MediaRecorder();
-   if(curMic)rec.setAudioSource(MediaRecorder.AudioSource.MIC);
-   rec.setVideoSource(MediaRecorder.VideoSource.SURFACE);
-   rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-   rec.setOutputFile(pfd.getFileDescriptor());
-   rec.setVideoSize(curWidth,curHeight);
-   rec.setVideoEncoder(curHevc?MediaRecorder.VideoEncoder.HEVC:MediaRecorder.VideoEncoder.H264);
-   if(curMic){rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);rec.setAudioEncodingBitRate(curAudioBitrate);rec.setAudioSamplingRate(48000);rec.setAudioChannels(1);}
-   rec.setVideoFrameRate(curFps);
-   rec.setVideoEncodingBitRate(curBitrate);
-   try{rec.setOrientationHint(rotationHint());}catch(Exception ignored){}
-   rec.setOnErrorListener((mr,what,extra)->{lastError="Recorder error "+what;stopRec();stopSelf();});
-   rec.setOnInfoListener((mr,what,extra)->{
-    if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED){toast("Recording limit reached — saved");stopRec();stopSelf();}
-   });
-   if(maxDurationMs>0)try{rec.setMaxDuration((int)Math.min(maxDurationMs,Integer.MAX_VALUE));}catch(Exception ignored){}
-   rec.prepare();
-   vd=projection.createVirtualDisplay("TeachingStudio",curWidth,curHeight,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,rec.getSurface(),null,null);
+   baseName=RecorderLogic.sanitize(title)+"_"+new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date());
+   densityDpi=dm.densityDpi;partNumber=1;partNames.clear();storageWarned=false;
+   String name=baseName+".mp4";
+   Object[] made=makeRecorder(name);
+   rec=(MediaRecorder)made[0];outUri=(Uri)made[1];pfd=(ParcelFileDescriptor)made[2];
+   vd=projection.createVirtualDisplay("TeachingStudio",curWidth,curHeight,densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,rec.getSurface(),null,null);
    if(vd==null)throw new IllegalStateException("Could not mirror the screen");
    markers.clear();lastError="";
+   acquireWakeLock();
    rec.start();
    recording=true;paused=false;pausedAccum=0;pauseStart=0;startedAt=System.currentTimeMillis();
-   lastPath=outUri.toString();lastName=name;
+   lastPath=outUri.toString();lastName=name;partNames.add(name);scheduleRollover();
    refreshNotification("● Recording — "+RecorderLogic.presetLabel(quality,curFps,curHevc,curBitrate,curAudioBitrate));
    if(floating)showOverlay();
    if(maxDurationMs>0){autoStop=()->{toast("Maximum recording time reached — saved");stopRec();stopSelf();};handler.postDelayed(autoStop,maxDurationMs);}
    storageWatch=new Runnable(){public void run(){
     if(!recording)return;
-    if(RecorderLogic.mustStopForStorage(getFilesDir().getFreeSpace())){toast("Storage almost full — recording saved safely");stopRec();stopSelf();return;}
+    long freeNow=getFilesDir().getFreeSpace();
+    if(RecorderLogic.mustStopForStorage(freeNow)){toast("Storage completely full — recording saved safely");stopRec();stopSelf();return;}
+    if(!storageWarned&&RecorderLogic.warnStorage(freeNow)){storageWarned=true;toast("Storage low ("+RecorderLogic.fmtSize(freeNow)+" free) — recording continues; free space soon");refreshNotification("● Recording — storage low, free space soon");}
     handler.postDelayed(this,15000);
    }};
    handler.postDelayed(storageWatch,15000);
   }catch(Exception e){fail(e);}
+ }
+
+ // Build a prepared recorder + pending MediaStore file for one Part.
+ Object[] makeRecorder(String name)throws Exception{
+  ContentValues cv=new ContentValues();
+  cv.put(MediaStore.Video.Media.DISPLAY_NAME,name);
+  cv.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");
+  cv.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/TeachingStudio");
+  cv.put(MediaStore.Video.Media.IS_PENDING,1);
+  Uri uri=getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cv);
+  if(uri==null)throw new IllegalStateException("Could not create the recording file");
+  ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"w");
+  if(fd==null){getContentResolver().delete(uri,null,null);throw new IllegalStateException("Could not open the recording file");}
+  MediaRecorder r=Build.VERSION.SDK_INT>=31?new MediaRecorder(this):new MediaRecorder();
+  if(curMic)r.setAudioSource(MediaRecorder.AudioSource.MIC);
+  r.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+  r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+  r.setOutputFile(fd.getFileDescriptor());
+  r.setVideoSize(curWidth,curHeight);
+  r.setVideoEncoder(curHevc?MediaRecorder.VideoEncoder.HEVC:MediaRecorder.VideoEncoder.H264);
+  if(curMic){r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(curAudioBitrate);r.setAudioSamplingRate(48000);r.setAudioChannels(1);}
+  r.setVideoFrameRate(curFps);
+  r.setVideoEncodingBitRate(curBitrate);
+  try{r.setOrientationHint(rotationHint());}catch(Exception ignored){}
+  r.setOnErrorListener((mr,what,extra)->{if(mr==rec){lastError="Recorder error "+what;stopRec();stopSelf();}});
+  r.prepare();
+  return new Object[]{r,uri,fd};
+ }
+ void scheduleRollover(){
+  if(rollover!=null)handler.removeCallbacks(rollover);
+  rollover=()->rolloverPart();
+  handler.postDelayed(rollover,RecorderLogic.SEGMENT_MS);
+ }
+ // Every 30 minutes, seamlessly continue into a new Part file. The lesson
+ // never stops: the new recorder starts on the same mirrored surface
+ // before the old one is finalised. If anything fails, the current
+ // recording simply keeps going and rollover retries in 5 minutes.
+ void rolloverPart(){
+  if(!recording)return;
+  if(paused){handler.postDelayed(this::rolloverPart,60000);return;}
+  MediaRecorder oldRec=rec;Uri oldUri=outUri;ParcelFileDescriptor oldFd=pfd;
+  try{
+   partNumber++;
+   String name=baseName+"_Part"+partNumber+".mp4";
+   Object[] made=makeRecorder(name);
+   MediaRecorder newRec=(MediaRecorder)made[0];
+   vd.setSurface(newRec.getSurface());
+   newRec.start();
+   rec=newRec;outUri=(Uri)made[1];pfd=(ParcelFileDescriptor)made[2];
+   lastPath=outUri.toString();lastName=name;partNames.add(name);
+   try{oldRec.stop();}catch(Exception ignored){}
+   try{oldRec.release();}catch(Exception ignored){}
+   try{if(oldFd!=null)oldFd.close();}catch(Exception ignored){}
+   try{ContentValues cv=new ContentValues();cv.put(MediaStore.Video.Media.IS_PENDING,0);getContentResolver().update(oldUri,cv,null,null);}catch(Exception ignored){}
+   toast("Recording continues — Part "+partNumber+" started (previous part saved safely)");
+   refreshNotification("● Recording Part "+partNumber+" — "+RecorderLogic.fmtClock(elapsedMs()));
+   scheduleRollover();
+  }catch(Exception e){
+   partNumber=Math.max(1,partNumber-1);
+   rec=oldRec;outUri=oldUri;pfd=oldFd;
+   handler.postDelayed(this::rolloverPart,5L*60L*1000L);
+  }
  }
  int rotationHint(){
   int r=((WindowManager)getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRotation();
@@ -225,6 +284,8 @@ public class RecordingService extends Service{
   if(storageWatch!=null)handler.removeCallbacks(storageWatch);storageWatch=null;
   if(countdownTick!=null)handler.removeCallbacks(countdownTick);countdownTick=null;
   if(overlayTick!=null)handler.removeCallbacks(overlayTick);overlayTick=null;
+  if(rollover!=null)handler.removeCallbacks(rollover);rollover=null;
+  releaseWakeLock();
   try{if(overlay!=null&&wm!=null)wm.removeView(overlay);}catch(Exception ignored){}
   overlay=null;overlayTimer=null;overlayPause=null;
   try{if(vd!=null)vd.release();}catch(Exception ignored){}vd=null;
