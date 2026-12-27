@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "3.3",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.3.apk.b64",
-  "sha256": "a6a4c6872712fa21a07f22d0124928ab15f487e990890d5b9730cb1ff514fbc5",
-  "notes": "v3.3 easy navigation: quick actions, grouped Home, live tool search/Find tool, Menu rail, Android limits stated. 163 tests passed."
+  "versionCode": 18,
+  "versionName": "3.4",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.4.apk.b64",
+  "sha256": "01b508e06e5dbaf25da0c1671da3965af54bfebb2508f0b661107facd354763a",
+  "notes": "v3.4 Recording Studio: true 480/720/1080p/Native, 24/30/60fps, H.264/HEVC, mic on/off, countdown, pause timer, chapter markers, floating controls, notification controls, auto-stop, low-storage protection, recordings library. 178 tests passed."
 }

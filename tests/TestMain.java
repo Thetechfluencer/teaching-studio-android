@@ -245,6 +245,22 @@ public class TestMain{
   check("v33 nav search rejects",!StudioTools.navMatches(StudioTools.navCatalog()[3],"periodic"));
   check("v33 nav empty search all",StudioTools.navMatches(StudioTools.navCatalog()[0],""));
   check("v33 android limits honest",StudioTools.androidLimitsShort().contains("Do Not Disturb")&&StudioTools.androidLimitsShort().contains("Android exposing"));
+  // v3.4 recording studio
+  check("v34 scaled true 720p",RecorderLogic.scaledSize(2400,1080,720)[0]==1600&&RecorderLogic.scaledSize(2400,1080,720)[1]==720);
+  check("v34 scaled native even",RecorderLogic.scaledSize(2401,1081,0)[0]==2400&&RecorderLogic.scaledSize(2401,1081,0)[1]==1080);
+  check("v34 scaled never upscale",RecorderLogic.scaledSize(1280,720,1080)[0]==1280&&RecorderLogic.scaledSize(1080,2400,720)[1]==1600);
+  check("v34 bitrate hevc smaller",RecorderLogic.smartBitrate(1280,720,30,true)<RecorderLogic.smartBitrate(1280,720,30,false));
+  check("v34 bitrate clamped",RecorderLogic.smartBitrate(3840,2160,60,false)<=12000000&&RecorderLogic.smartBitrate(320,240,10,false)>=600000);
+  check("v34 estimate 10min",RecorderLogic.estimateBytes(3500000,128000,600000)>260_000_000L&&RecorderLogic.estimateBytes(3500000,128000,600000)<285_000_000L);
+  check("v34 clock",RecorderLogic.fmtClock(65000).equals("1:05")&&RecorderLogic.fmtClock(3661000).equals("1:01:01"));
+  check("v34 size",RecorderLogic.fmtSize(5242880).equals("5.0 MB"));
+  check("v34 sanitize",RecorderLogic.sanitize("Quadratics: Part 1/2!").equals("Quadratics_Part_1_2"));
+  check("v34 sanitize empty",RecorderLogic.sanitize("***").equals("Lesson"));
+  check("v34 elapsed excludes pause",RecorderLogic.elapsed(1000,5000,0,false,16000)==10000);
+  check("v34 elapsed while paused",RecorderLogic.elapsed(1000,0,11000,true,99000)==10000);
+  check("v34 storage guards",!RecorderLogic.canStart(100L*1048576)&&RecorderLogic.canStart(500L*1048576)&&RecorderLogic.mustStopForStorage(50L*1048576));
+  check("v34 too short",RecorderLogic.tooShort(500)&&!RecorderLogic.tooShort(5000));
+  check("v34 preset label",RecorderLogic.presetLabel(720,30,false,2500000,128000).contains("720p")&&RecorderLogic.presetLabel(0,30,true,2500000,0).contains("HEVC"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

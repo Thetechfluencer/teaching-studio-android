@@ -8,10 +8,10 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=17;static final String VERSION_NAME="3.3";
+ static final int VERSION_CODE=18;static final String VERSION_NAME="3.4";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
- int recordQuality=720;
+ int recordQuality=720;boolean recMic=true,recHevc=false,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=128;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   // v3.1: landscape by default so writing is large; Settings can release it.
@@ -41,7 +41,7 @@ public class MainActivity extends Activity{
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
-  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",720);
+  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",720);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",false);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",128);
   board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
   board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
   board.tiltOn=prefs().getBoolean("tiltOn",true);board.predictionOn=prefs().getBoolean("predictionOn",true);board.decoProfile=prefs().getString("decoProfile","best");
@@ -955,43 +955,154 @@ public class MainActivity extends Activity{
   Uri uri=getContentResolver().insert(MediaStore.Files.getContentUri("external"),cv);OutputStream out=getContentResolver().openOutputStream(uri);FileInputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;while((n=in.read(b))>0)out.write(b,0,n);in.close();out.close();
   Intent i=new Intent(Intent.ACTION_SEND);i.setType("application/octet-stream");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share lesson backup"));}
  void recordDialog(){
-  String state=RecordingService.recording?(RecordingService.paused?"Paused":"Recording "+fmtTime(System.currentTimeMillis()-RecordingService.startedAt)+" — tap Stop when finished"):"Not recording";
+  boolean rec=RecordingService.recording,cd=RecordingService.countingDown;
   long freeMb=getFilesDir().getFreeSpace()/1048576;
-  String preset=recordQuality<=480?"Low (480p, ~11 MB/10 min)":recordQuality>=1080?"High (1080p, ~45 MB/10 min)":"Standard (720p, ~26 MB/10 min)";
-  String[] acts={"Start recording (screen + microphone)","Pause","Resume","Stop & save MP4",
-   "Preset: "+preset+" — tap to change","Storage: "+freeMb+" MB free","Open recordings folder info"};
-  new AlertDialog.Builder(this).setTitle("Recording Studio\n"+state).setItems(acts,(d,w)->{
-   if(w==0)requestRecord();
-   else if(w==1)serviceAction("PAUSE");
-   else if(w==2)serviceAction("RESUME");
-   else if(w==3){serviceAction("STOP");stopRecTimer();toast("Recording saved to Movies/TeachingStudio");}
-   else if(w==4){String[] presets={"Low — 480p, smaller file, cooler phone","Standard — 720p (recommended)","High — 1080p, largest file"};
-     new AlertDialog.Builder(this).setTitle("Recording preset").setItems(presets,(dd,ww)->{recordQuality=ww==0?480:ww==1?720:1080;prefs().edit().putInt("quality",recordQuality).apply();toast(presets[ww]);recordDialog();}).show();}
-   else if(w==5)toast(freeMb+" MB free. Standard preset uses about 2.6 MB per minute.");
-   else new AlertDialog.Builder(this).setTitle("Recordings").setMessage("Recordings save as MP4 in Movies/TeachingStudio. Open Gallery or Files to play, rename, delete or share. Android shows its own recording permission and indicator.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.").setPositiveButton("OK",null).show();
-  }).show();
+  int[] sz=RecorderLogic.scaledSize(2400,1080,recordQuality);
+  int br=RecorderLogic.smartBitrate(sz[0],sz[1],recFps,recHevc);
+  String preset=RecorderLogic.presetLabel(recordQuality,recFps,recHevc,br,recMic?recAudioKbps*1000:0);
+  String state=cd?"Starting in a few seconds… tap Stop to cancel"
+   :rec?(RecordingService.paused?"❚❚ Paused at ":"● Recording ")+RecorderLogic.fmtClock(RecordingService.elapsedMs())
+     +"  •  ~"+RecorderLogic.fmtSize(RecordingService.estimatedBytes())
+     +"  •  "+RecordingService.markers.size()+" marker(s)"
+   :"Not recording — "+preset;
+  ArrayList<String> acts=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();
+  if(!rec&&!cd){acts.add("● Start recording"+(recMic?" (screen + microphone)":" (screen only, no microphone)"));keys.add("start");}
+  if(rec&&!RecordingService.paused){acts.add("❚❚ Pause");keys.add("pause");}
+  if(rec&&RecordingService.paused){acts.add("▶ Resume");keys.add("resume");}
+  if(rec){acts.add("⚑ Mark this moment (chapter marker)");keys.add("mark");}
+  if(rec||cd){acts.add("■ Stop & save MP4");keys.add("stop");}
+  if(!rec&&!cd){
+   acts.add("Quality: "+(recordQuality<=0?"Native":recordQuality+"p")+" — tap to change");keys.add("quality");
+   acts.add("Frame rate: "+recFps+" fps — tap to change");keys.add("fps");
+   acts.add("Microphone: "+(recMic?"ON ("+recAudioKbps+" kbps)":"OFF")+" — tap to change");keys.add("mic");
+   acts.add("Codec: "+(recHevc?"HEVC (smaller file)":"H.264 (plays everywhere)")+" — tap to change");keys.add("codec");
+   acts.add("Countdown before start: "+(recCountdown==0?"off":recCountdown+" seconds")+" — tap to change");keys.add("countdown");
+   acts.add("Auto-stop: "+(recMaxMin==0?"never":recMaxMin+" minutes")+" — tap to change");keys.add("max");
+   acts.add("Floating controls over other apps: "+(recFloating?"ON":"OFF")+" — tap to change");keys.add("floating");
+  }
+  acts.add("My recordings — play / share / delete");keys.add("library");
+  acts.add("Storage: "+freeMb+" MB free (~"+String.format(Locale.US,"%.1f",RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0))+" MB per minute)");keys.add("storage");
+  acts.add("Recording guide & honest limits");keys.add("guide");
+  new AlertDialog.Builder(this).setTitle("Recording Studio\n"+state)
+   .setItems(acts.toArray(new String[0]),(d,w)->{
+    switch(keys.get(w)){
+     case "start":requestRecord();break;
+     case "pause":serviceAction("PAUSE");handler.postDelayed(this::recordDialog,350);break;
+     case "resume":serviceAction("RESUME");handler.postDelayed(this::recordDialog,350);break;
+     case "mark":serviceAction("MARK");handler.postDelayed(this::recordDialog,350);break;
+     case "stop":serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);break;
+     case "quality":{String[] o={"Low — 480p, smallest file, cooler phone","Standard — 720p (recommended for lessons)","High — 1080p, sharpest writing","Native — full screen size, largest file"};
+       new AlertDialog.Builder(this).setTitle("Recording quality").setItems(o,(dd,ww)->{recordQuality=ww==0?480:ww==1?720:ww==2?1080:0;prefs().edit().putInt("quality",recordQuality).apply();recordDialog();}).show();break;}
+     case "fps":{String[] o={"24 fps — smaller file, fine for board writing","30 fps — smooth (recommended)","60 fps — smoothest, largest file, hotter phone"};
+       new AlertDialog.Builder(this).setTitle("Frame rate").setItems(o,(dd,ww)->{recFps=ww==0?24:ww==1?30:60;prefs().edit().putInt("recFps",recFps).apply();recordDialog();}).show();break;}
+     case "mic":{String[] o={"Microphone ON — clear voice (128 kbps)","Microphone ON — studio voice (192 kbps)","Microphone OFF — silent screen video"};
+       new AlertDialog.Builder(this).setTitle("Microphone").setItems(o,(dd,ww)->{recMic=ww<2;recAudioKbps=ww==1?192:128;prefs().edit().putBoolean("recMic",recMic).putInt("recAudioKbps",recAudioKbps).apply();recordDialog();}).show();break;}
+     case "codec":{String[] o={"H.264 — plays on every phone, WhatsApp and YouTube","HEVC — about 35% smaller file (needs a phone that supports it; falls back to H.264 automatically)"};
+       new AlertDialog.Builder(this).setTitle("Video codec").setItems(o,(dd,ww)->{recHevc=ww==1;prefs().edit().putBoolean("recHevc",recHevc).apply();recordDialog();}).show();break;}
+     case "countdown":{String[] o={"No countdown — start immediately","3 seconds — get your board ready (recommended)","5 seconds","10 seconds"};
+       new AlertDialog.Builder(this).setTitle("Countdown").setItems(o,(dd,ww)->{recCountdown=ww==0?0:ww==1?3:ww==2?5:10;prefs().edit().putInt("recCountdown",recCountdown).apply();recordDialog();}).show();break;}
+     case "max":{String[] o={"Never auto-stop","15 minutes","30 minutes","45 minutes","60 minutes","90 minutes"};
+       int[] v={0,15,30,45,60,90};
+       new AlertDialog.Builder(this).setTitle("Auto-stop").setItems(o,(dd,ww)->{recMaxMin=v[ww];prefs().edit().putInt("recMaxMin",recMaxMin).apply();recordDialog();}).show();break;}
+     case "floating":
+       recFloating=!recFloating;prefs().edit().putBoolean("recFloating",recFloating).apply();
+       if(recFloating&&!android.provider.Settings.canDrawOverlays(this)){
+        toast("Allow 'display over other apps' so Pause/Mark/Stop can float while you teach");
+        try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("Open Settings → Apps → Teaching Studio → Display over other apps");}
+       }else recordDialog();
+       break;
+     case "library":recordingsLibrary();break;
+     case "storage":toast(freeMb+" MB free. At this preset you can record about "+Math.max(0,(freeMb-150))/Math.max(1,Math.round(RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0)))+" minutes.");recordDialog();break;
+     default:new AlertDialog.Builder(this).setTitle("Recording Studio guide").setMessage("Recordings save as MP4 in Movies/TeachingStudio, named after your lesson. Android always shows its own screen-capture permission and recording indicator — that is Android protecting you.\n\nWhile recording you can Pause/Resume, drop chapter Markers at key moments, and Stop & save from here, from the notification, or from the floating pill (turn it on above). The timer excludes paused time. Recording auto-saves safely if storage runs low, and a failed or under-2-second recording never leaves a corrupt file in your gallery.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — Android does not give this app that audio. Your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.\n\nFor YouTube/WhatsApp, Standard 720p at 30 fps H.264 is the sweet spot: sharp writing, small file.").setPositiveButton("OK",null).show();
+    }
+   }).show();
+ }
+ void afterRecording(){
+  if(RecordingService.recording){handler.postDelayed(this::afterRecording,700);return;}
+  if(RecordingService.lastPath==null||RecordingService.lastPath.isEmpty()){
+   if(RecordingService.lastError!=null&&!RecordingService.lastError.isEmpty())toast(RecordingService.lastError);
+   return;
+  }
+  StringBuilder m=new StringBuilder();
+  m.append(RecordingService.lastName).append("\nDuration: ").append(RecorderLogic.fmtClock(RecordingService.lastDurationMs))
+   .append("\nSize: ").append(RecorderLogic.fmtSize(RecordingService.lastSizeBytes))
+   .append("\nSaved in Movies/TeachingStudio");
+  if(!RecordingService.markers.isEmpty()){
+   m.append("\n\nChapter markers (paste into a YouTube description):");
+   for(int i=0;i<RecordingService.markers.size();i++)
+    m.append("\n").append(RecorderLogic.fmtClock(RecordingService.markers.get(i))).append(" Marker ").append(i+1);
+  }
+  Uri uri=Uri.parse(RecordingService.lastPath);
+  new AlertDialog.Builder(this).setTitle("Recording saved").setMessage(m.toString())
+   .setPositiveButton("Play",(d,w)->playRecording(uri))
+   .setNeutralButton("Share",(d,w)->shareRecording(uri,RecordingService.lastName))
+   .setNegativeButton("Done",null).show();
+ }
+ void playRecording(Uri uri){
+  try{Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"video/mp4");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}
+  catch(Exception e){toast("No video player found — open it from Gallery");}
+ }
+ void shareRecording(Uri uri,String name){
+  try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("video/mp4");i.putExtra(Intent.EXTRA_STREAM,uri);i.putExtra(Intent.EXTRA_SUBJECT,name);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share recording"));}
+  catch(Exception e){toast("Share failed: "+e.getMessage());}
+ }
+ void recordingsLibrary(){
+  ArrayList<Uri> uris=new ArrayList<>();ArrayList<String> labels=new ArrayList<>();
+  try{
+   String[] cols={MediaStore.Video.Media._ID,MediaStore.Video.Media.DISPLAY_NAME,MediaStore.Video.Media.SIZE,MediaStore.Video.Media.DURATION};
+   android.database.Cursor c=getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,cols,
+    MediaStore.Video.Media.RELATIVE_PATH+" LIKE ? AND "+MediaStore.Video.Media.IS_PENDING+"=0",
+    new String[]{"Movies/TeachingStudio%"},MediaStore.Video.Media.DATE_ADDED+" DESC");
+   if(c!=null){while(c.moveToNext()&&uris.size()<60){
+     uris.add(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,c.getLong(0)));
+     labels.add(c.getString(1)+"\n"+RecorderLogic.fmtClock(c.getLong(3))+"  •  "+RecorderLogic.fmtSize(c.getLong(2)));
+    }c.close();}
+  }catch(Exception e){toast("Could not read recordings: "+e.getMessage());}
+  if(uris.isEmpty()){new AlertDialog.Builder(this).setTitle("My recordings").setMessage("No recordings yet. Tap Record → Start recording, teach, then Stop & save. Recordings appear here and in Movies/TeachingStudio.").setPositiveButton("OK",null).show();return;}
+  new AlertDialog.Builder(this).setTitle("My recordings ("+uris.size()+")")
+   .setItems(labels.toArray(new String[0]),(d,w)->{
+    Uri uri=uris.get(w);String label=labels.get(w);
+    new AlertDialog.Builder(this).setTitle(label).setItems(new String[]{"Play","Share (WhatsApp / YouTube / Drive)","Delete"},(dd,ww)->{
+     if(ww==0)playRecording(uri);
+     else if(ww==1)shareRecording(uri,label.split("\n")[0]);
+     else confirm("Delete recording?","\""+label.split("\n")[0]+"\" will be deleted from this phone.",()->{
+       try{getContentResolver().delete(uri,null,null);toast("Deleted");}catch(Exception e){toast("Delete failed: "+e.getMessage());}
+       recordingsLibrary();});
+    }).show();
+   }).show();
  }
  void startRecTimer(){
   stopRecTimer();
   recTick=new Runnable(){public void run(){
-   if(RecordingService.recording){statusView.setText((RecordingService.paused?"❚❚ Recording paused ":"● Recording ")+fmtTime(System.currentTimeMillis()-RecordingService.startedAt)+"  •  Record → Stop to save");handler.postDelayed(this,1000);}}};
+   if(RecordingService.countingDown){statusView.setText("● Recording starting… get your board ready");handler.postDelayed(this,500);}
+   else if(RecordingService.recording){statusView.setText((RecordingService.paused?"❚❚ Recording paused ":"● Recording ")+RecorderLogic.fmtClock(RecordingService.elapsedMs())+"  •  ~"+RecorderLogic.fmtSize(RecordingService.estimatedBytes())+"  •  Record → Mark / Stop");handler.postDelayed(this,1000);}
+  }};
   handler.post(recTick);
  }
  void stopRecTimer(){if(recTick!=null)handler.removeCallbacks(recTick);recTick=null;}
  void serviceAction(String a){Intent i=new Intent(this,RecordingService.class);i.setAction(a);startService(i);}
  void requestRecord(){
-  if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-   requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO,Manifest.permission.POST_NOTIFICATIONS},REQ_PERM);return;}
+  if(RecordingService.recording||RecordingService.countingDown){toast("Already recording");return;}
+  if(!RecorderLogic.canStart(getFilesDir().getFreeSpace())){
+   new AlertDialog.Builder(this).setTitle("Storage almost full").setMessage("Only "+RecorderLogic.fmtSize(getFilesDir().getFreeSpace())+" free. Free some space first so your lesson recording is not cut short.").setPositiveButton("OK",null).show();return;}
+  ArrayList<String> perms=new ArrayList<>();
+  if(recMic&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)perms.add(Manifest.permission.RECORD_AUDIO);
+  if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)perms.add(Manifest.permission.POST_NOTIFICATIONS);
+  if(!perms.isEmpty()){requestPermissions(perms.toArray(new String[0]),REQ_PERM);toast("Allow permission, then tap Start recording again");return;}
   MediaProjectionManager mpm=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
   startActivityForResult(mpm.createScreenCaptureIntent(),REQ_RECORD);
  }
  void startRecordingService(Intent data){
-  // data here is the MediaProjection result intent; resultCode is RESULT_OK (-1) captured via onActivityResult res check
-  Intent i=new Intent(this,RecordingService.class);i.putExtra("code",RESULT_OK);i.putExtra("data",data);i.putExtra("quality",recordQuality);
-  i.putExtra("fps",recordQuality>=1080?30:24);i.putExtra("bitrate",recordQuality>=1080?6000000:recordQuality>=720?3500000:1500000);
+  Intent i=new Intent(this,RecordingService.class);
+  i.putExtra("code",RESULT_OK);i.putExtra("data",data);
+  i.putExtra("quality",recordQuality);i.putExtra("fps",recFps);
+  i.putExtra("mic",recMic);i.putExtra("audioBitrate",recAudioKbps*1000);
+  i.putExtra("hevc",recHevc);i.putExtra("floating",recFloating);
+  i.putExtra("countdown",recCountdown);i.putExtra("maxMs",recMaxMin*60000L);
+  i.putExtra("title",board.lesson.title);
   if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);
   startRecTimer();
-  toast("Recording started — return to board and teach");
+  toast(recCountdown>0?"Recording starts in "+recCountdown+" seconds — get your board ready":"● Recording — teach now. Record → Mark / Stop");
  }
  void setLive(boolean on){
   live=on;
@@ -1799,7 +1910,7 @@ public class MainActivity extends Activity{
     case 2:body="Plug Deco 640 into the Galaxy A07 with the USB-to-USB-C OTG adapter. Run Deco 640 setup (top bar), write a test stroke, then check Diagnostics for the real tool type, pressure, tilt, buttons and hover Android reports. Calibrate per orientation if ink is offset. Settings → Deco 640 profile: Best writing, Exam symbols, Sketch/shading or Stylus-only. Tilt ink, prediction, buttons and palm rejection are adjustable. If pressure stays 1.000, the driver is not exposing pressure — strokes still work at fixed width.";break;
     case 3:body="Select tool: tap an object to move it; drag the bottom-right handle to resize, top handle to rotate. Lasso tool: draw around objects to multi-select, then Selection menu for group/ungroup, align, distribute, duplicate, lock and layer order. Grouped objects select together.";break;
     case 4:body="PDF (top bar) imports pages as board pages you write over. PDF studio: thumbnails, text search (only if the PDF has a text layer — scanned PDFs do not), bookmarks, rotate, reorder, delete, export all or selected pages, share the original PDF. Slides: PDF/images import exactly; PPTX imports editable slide text only (layout/images not preserved — export to PDF for exact slides).";break;
-    case 5:body="Record → choose preset (Low 480p / Standard 720p / High 1080p), Start, allow Android's screen-capture prompt. Pause/Resume/Stop from Record; MP4 saves to Movies/TeachingStudio with microphone audio. Meet/Zoom internal audio is NOT captured — your microphone is. Voice notes are separate short M4A clips attached to lesson+page, with rename, speed, seek and export.";break;
+    case 5:body="Record → set quality (480p/720p/1080p/Native), frame rate, microphone, codec, countdown, auto-stop and floating controls, then Start and allow Android's screen-capture prompt. Pause/Resume, chapter Markers and Stop & save from Record, the notification or the floating pill; the timer excludes paused time. MP4 saves to Movies/TeachingStudio named after your lesson; My recordings plays/shares/deletes them. Meet/Zoom internal audio is NOT captured — your microphone is. Voice notes are separate short M4A clips attached to lesson+page, with rename, speed, seek and export.";break;
     case 6:body=StudioTools.laptopChecklist();break;
     case 7:body=StudioTools.meetShareGuide();break;
     case 8:body="Question bank → Import my questions. Three formats:\n\nJSON: [{\"subject\":\"Mathematics\",\"exam\":\"WAEC-style\",\"topic\":\"Algebra\",\"difficulty\":\"Easy\",\"type\":\"Structured\",\"marks\":4,\"question\":\"...\",\"solution\":\"...\"}]\n\nCSV columns: subject,exam,topic,difficulty,type,marks,question,solution (quote fields containing commas; header row optional).\n\nText blocks separated by a blank line:\nSubject: Physics\nExam: JAMB-style\nTopic: Waves\nDifficulty: Easy\nMarks: 2\nQ: ...\nA: ...\n\nImported questions are yours to edit/delete and favourite. Built-in questions are original practice in exam style, not official past questions.";break;
