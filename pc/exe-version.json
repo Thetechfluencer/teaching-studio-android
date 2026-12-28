@@ -1,6 +1,6 @@
 {
-  "version": "3.8",
+  "version": "3.9",
   "exeUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.exe.b64",
-  "sha256": "5d6c2a6c6cce067ed303bf923fea2114c408295aac065ecb1d6b5a405e90de79",
-  "notes": "Teaching Studio v3.8 - malfunction-proof board, fully automatic updates"
+  "sha256": "05e7df0dbafcc03982672e914c573b19bba411eec00dd83be4ff996f3fc6ce22",
+  "notes": "Teaching Studio v3.9 - stronger auto-update with retries and backup rollback"
 }

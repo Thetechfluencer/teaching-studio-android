@@ -16,7 +16,7 @@
 #include <atomic>
 #include "WebView2.h"
 
-static const wchar_t* APP_VERSION = L"3.8";
+static const wchar_t* APP_VERSION = L"3.9";
 static const wchar_t* EXE_FEED =
     L"https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/exe-version.json";
 #define WM_UPDATE_READY (WM_APP + 1)
@@ -163,14 +163,22 @@ static std::wstring Widen(const std::string& s) {
 // ---------- exe auto-update (background) ----------
 static DWORD WINAPI UpdateThread(LPVOID) {
     Sleep(4000);
-    std::string feed = HttpGet(std::wstring(EXE_FEED) + L"?t=" + std::to_wstring(GetTickCount64()));
+    std::string feed;
+    for (int attempt = 0; attempt < 3 && feed.empty(); attempt++) {
+        if (attempt) Sleep(20000 * attempt);  // retry: 20s, then 40s
+        feed = HttpGet(std::wstring(EXE_FEED) + L"?t=" + std::to_wstring(GetTickCount64()));
+    }
     if (feed.empty()) return 0;
     std::wstring ver = Widen(JsonStr(feed, "version"));
     std::wstring exeUrl = Widen(JsonStr(feed, "exeUrl"));
     std::string sha = JsonStr(feed, "sha256");
     if (ver.empty() || exeUrl.empty() || CmpVer(ver, APP_VERSION) <= 0) return 0;
     // v3.8: never permanently decline - re-offer on every launch until updated
-    std::string body = HttpGet(exeUrl);
+    std::string body;
+    for (int attempt = 0; attempt < 3 && body.size() < 100000; attempt++) {
+        if (attempt) Sleep(15000 * attempt);
+        body = HttpGet(exeUrl + L"?t=" + std::to_wstring(GetTickCount64()));
+    }
     if (exeUrl.size() > 4 && exeUrl.compare(exeUrl.size() - 4, 4, L".b64") == 0) {
         // update payloads are published base64-encoded in the repo
         static const std::string T =
@@ -198,13 +206,20 @@ static void InstallUpdateAndRelaunch() {
     wchar_t self[MAX_PATH] = {};
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     std::wstring bat = g_baseDir + L"\\update\\apply-update.bat";
+    std::string selfA(self, self + wcslen(self));
+    std::string updA(g_updateExe.begin(), g_updateExe.end());
     std::string s = "@echo off\r\n"
+        "copy /y \"" + selfA + "\" \"" + selfA + ".bak\" >nul 2>&1\r\n"
+        "set /a tries=0\r\n"
         ":wait\r\n"
         "timeout /t 1 /nobreak >nul\r\n"
-        "copy /y \"" + std::string(g_updateExe.begin(), g_updateExe.end()) + "\" \"" +
-        std::string(self, self + wcslen(self)) + "\" >nul 2>&1\r\n"
-        "if errorlevel 1 goto wait\r\n"
-        "start \"\" \"" + std::string(self, self + wcslen(self)) + "\"\r\n"
+        "copy /y \"" + updA + "\" \"" + selfA + "\" >nul 2>&1\r\n"
+        "if not errorlevel 1 goto done\r\n"
+        "set /a tries+=1\r\n"
+        "if %tries% lss 60 goto wait\r\n"
+        "copy /y \"" + selfA + ".bak\" \"" + selfA + "\" >nul 2>&1\r\n"
+        ":done\r\n"
+        "start \"\" \"" + selfA + "\"\r\n"
         "del \"%~f0\"\r\n";
     WriteFileBytes(bat, s.data(), s.size());
     ShellExecuteW(nullptr, L"open", bat.c_str(), nullptr, nullptr, SW_HIDE);

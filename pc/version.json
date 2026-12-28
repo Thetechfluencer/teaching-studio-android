@@ -1,6 +1,6 @@
 {
-  "version": "3.8",
+  "version": "3.9",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "72be9f6758dda01760a49a7d7d47d3c1e62bd06bcf68e1c5e43609bca2c819fa",
-  "notes": "v3.8 malfunction-proof board: every object isolated so nothing can break or shrink the board, damaged autosave objects cleaned on load, zoom clamped, and updates now apply automatically by themselves - no restart question. Just open Teaching Studio with internet."
+  "sha256": "b2772669947db1e88ffbc7f18b90856983c74bb3276af09e816c8c7b1d8b36d6",
+  "notes": "v3.9 stronger auto-update: retries automatically, checks every 30 minutes and when internet returns, never interrupts a recording (applies when recording stops), autosaves on close, and confirms when an update lands. Just open Teaching Studio with internet - no reinstall."
 }
