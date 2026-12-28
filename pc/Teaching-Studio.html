@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teaching Studio v3.9 — Next-Gen Scholars Academy</title>
+<title>Teaching Studio v4.0 — Next-Gen Scholars Academy</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
 :root{--bg:#0f2233;--panel:#16324a;--panel2:#1d4060;--ink:#fff;--mut:#b9d2e4;--acc:#00b8a9;--acc2:#ffb020;--red:#ff5252}
@@ -43,7 +43,7 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 .present #tools,.present #side,.present #bottom{display:none}
 @media(max-width:900px){#side{width:240px}#tools{width:76px}}
 
-/* ===== v3.9 world-class layout ===== */
+/* ===== v4.0 world-class layout ===== */
 :root{--bg:#0b1c2c;--panel:#102a40;--panel2:#173a56;--line:#24506f;--acc:#00c2a8;--acc2:#ffb020}
 body{font-size:14px}
 button{border-color:var(--line);border-radius:9px;padding:7px 11px;transition:filter .12s,background .12s}
@@ -92,7 +92,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .present #top{opacity:.14}.present #top:hover{opacity:1}
 @media(max-width:1100px){#tools{width:112px}#side{width:285px}#student{display:none}}
 
-/* v3.9 layout fit fixes */
+/* v4.0 layout fit fixes */
 #top{flex-wrap:wrap;overflow:visible}
 #top button{padding:6px 8px;font-size:12.5px}
 #logo{font-size:16px}
@@ -110,7 +110,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:1450px){#bottom{gap:5px}.sw{width:23px;height:23px}input[type=range]{width:76px}#status{font-size:11px}#bottom button{padding:6px 7px;font-size:12px}}
 #tabs{flex-wrap:nowrap}#tabs button{font-size:11.5px;padding:8px 1px}
 
-/* ===== v3.9 presentable writing area ===== */
+/* ===== v4.0 presentable writing area ===== */
 :root{--bg:#0a1a29;--panel:#0e2639;--panel2:#16344c;--line:#214a67;--acc:#00c2a8;--acc2:#ffb020}
 #top{padding:6px 12px;gap:7px;background:linear-gradient(180deg,#12304a,#0e2639)}
 #bottom{padding:6px 12px;background:linear-gradient(0deg,#12304a,#0e2639)}
@@ -129,7 +129,7 @@ button{border-radius:10px}
 #status{opacity:.85}
 @media(max-width:1100px){#tools{width:104px}}
 
-/* ===== v3.9 perfect ink + black board ===== */
+/* ===== v4.0 perfect ink + black board ===== */
 #top{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 #top>*{flex:0 0 auto}
 #bottom{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
@@ -139,11 +139,26 @@ button{border-radius:10px}
 #btnBlackboard:hover{background:#1b2b36}
 @media(max-width:1500px){#status{display:none}}
 @media(max-width:1280px){#recQuality{display:none}}
+
+/* ===== v4.0 necessary teacher improvements ===== */
+#studentBar{display:none;align-items:center;gap:10px;padding:8px 14px;background:#0e2639;border-bottom:2px solid var(--acc)}
+#studentBar b{font-size:19px}#studentBar span{color:var(--mut)}
+body.student #studentBar{display:flex}
+body.student #top,body.student #tools,body.student #side,body.student #bottom{display:none!important}
+body.largeUI{font-size:17px}body.largeUI button{font-size:15px;padding:10px 13px}
+body.largeUI #tools{width:158px}body.largeUI #logo{font-size:20px}
+.symGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px}
+.symGrid button{font-size:19px;padding:10px 2px}
+.attRow{display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.attRow input{width:19px;height:19px;accent-color:var(--acc)}
+#recDot{display:none;color:#ff5252;font-weight:900;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+#countDown{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:150px;font-weight:900;color:#fff;background:rgba(4,15,24,.55);z-index:20}
 </style></head>
 <script>
-/* Teaching Studio PC auto-update bootstrap v3.9 */
+/* Teaching Studio PC auto-update bootstrap v4.0 */
 (function(){try{
- var BUNDLED="3.9";
+ var BUNDLED="4.0";
  function cmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
   for(var i=0;i<Math.max(a.length,b.length);i++){var d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
  window.__tsCmp=cmp; window.__tsBundled=BUNDLED;
@@ -154,16 +169,20 @@ button{border-radius:10px}
 }catch(e){}})();
 </script>
 <body>
+<div id="studentBar"><b id="studentTitle">Lesson</b><span id="studentMeta"></span><span style="flex:1"></span>
+<button id="stuPrev">◀</button><span id="stuPage">Page 1 / 1</span><button id="stuNext">▶</button>
+<button id="stuTimer">Timer</button><button id="stuExit">Exit student view (Esc)</button></div>
 <div id="top">
- <div id="logo">Teaching <span>Studio</span> <small>v3.9</small></div>
+ <div id="logo">Teaching <span>Studio</span> <small>v4.0</small></div>
  <input type="text" id="lessonTitle" value="Untitled lesson" size="18" title="Lesson title">
  <input type="text" id="student" placeholder="Student name" size="13">
  <select id="subject"><option value="Mathematics">Maths</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
  <div class="sp"></div>
- <div id="timerBox" title="Timer — click Timer panel to set">00:00</div>
+ <span id="recDot" title="Recording">● REC</span><div id="timerBox" title="Timer — click Timer panel to set">00:00</div>
  <span class="grp"><button id="btnTimer">Timer</button><button id="btnPanel">Library</button><button id="btnPages" title="All pages overview">Pages</button></span>
  <span class="grp"><button id="btnNew">New</button><button id="btnOpen">Open</button><button id="btnSave" title="Save lesson file">Save</button></span>
  <span class="grp"><button id="btnPNG" title="Export this page as image">PNG</button><button id="btnPDF" title="Export all pages as PDF">PDF</button></span>
+ <button id="btnStudent" title="Clean student view for Meet / Zoom share — tools hidden, lesson title shown">Student view</button>
  <button id="btnPresent" title="Clean board for Meet / Zoom screen share">Present</button>
  <button id="btnHelp" title="Keyboard shortcuts and help">?</button>
  <select id="recQuality" title="Recording compression"><option value="efficient">Efficient ~6MB/m</option><option value="balanced">Balanced ~14MB/m</option><option value="max">Maximum quality</option></select>
@@ -218,7 +237,7 @@ button{border-radius:10px}
   <h4>Zoom</h4>
   <button id="zoomOut">Zoom −</button><button id="zoomFit">Fit</button><button id="zoomIn">Zoom +</button>
  </div>
- <div id="boardWrap"><canvas id="board"></canvas><div id="penRing"></div><div id="laser"></div><div id="timerBig">00:00</div></div>
+ <div id="boardWrap"><canvas id="board"></canvas><div id="penRing"></div><div id="laser"></div><div id="timerBig">00:00</div><div id="countDown">3</div></div>
  <div id="side">
   <div id="tabs">
    <button data-tab="formulas" class="on">Formulas</button>
@@ -227,6 +246,8 @@ button{border-radius:10px}
    <button data-tab="periodic">Elements</button>
    <button data-tab="timer">Timer</button>
    <button data-tab="class">Class</button>
+   <button data-tab="symbols">Symbols</button>
+   <button data-tab="lessons">Lessons</button>
   </div>
   <div id="sideBody"></div>
  </div>
@@ -241,6 +262,10 @@ button{border-radius:10px}
  <span class="sp" style="flex:1"></span>
  <button id="pgPrev">◀ Page</button><span id="pgInfo" style="font-weight:700">Page 1 / 1</span>
  <button id="pgNext">Page ▶</button><button id="pgAdd">+ Add page</button><button id="pgDup">Duplicate</button>
+ <button id="pgDel" title="Delete this page">Delete page</button>
+ <label class="toggle" title="Lock the board so nothing can be drawn or erased by accident"><input type="checkbox" id="boardLock"> Lock board</label>
+ <label class="toggle" title="Bigger buttons and text"><input type="checkbox" id="largeUI"> Large UI</label>
+ <button id="btnSearch" title="Find text on any page (Ctrl+F)">Find</button>
  <label class="toggle" title="Ignore palm/touch while writing with the pen"><input type="checkbox" id="penOnly"> Pen only</label>
  <label class="toggle" title="Faint writing guides for neat lines"><input type="checkbox" id="guides" checked> Guides</label>
  <label class="toggle" title="Snap shapes to the graph grid"><input type="checkbox" id="snap"> Snap</label>
@@ -254,7 +279,7 @@ button{border-radius:10px}
  <div id="thumbGrid"></div>
  <div style="margin-top:15px;text-align:right"><button id="pagesClose">Close</button></div></div></div>
 <div class="modal" id="helpModal"><div class="sheet">
- <h2>Teaching Studio v3.9 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640. The ink follows your hand naturally with only light jitter removal. Use the <b>Ink</b> slider in the bottom bar: low (default 25%) is your exact handwriting, high is very smooth.
+ <h2>Teaching Studio v4.0 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640. The ink follows your hand naturally with only light jitter removal. Use the <b>Ink</b> slider in the bottom bar: low (default 25%) is your exact handwriting, high is very smooth.
 OpenBoard-style tools: <b>Compass</b> (radius in cm), <b>Sticky note</b>, <b>Spotlight</b>, <b>Curtain</b> reveal, shape <b>Fill</b> + dashed/dotted lines, cream/blueprint/seyes backgrounds, paste images with Ctrl+V or drag them in, <b>Add link</b> (double-click to open), and <b>Copy page image</b>. <b>Black board</b> (left panel) gives white chalk on a dark board like OpenBoard; click it again for the white board. Turn on <b>Pen only</b> to reject palm touches. <b>Present</b> hides the tools for a clean Meet/Zoom share. Everything works offline; updates download in the background and apply on restart.</div>
  <div class="kbd">
  <div><b>P</b> Pen &nbsp; <b>E</b> Eraser &nbsp; <b>L</b> Laser</div><div><b>T</b> Text &nbsp; <b>V</b> Select / move</div>
@@ -262,6 +287,9 @@ OpenBoard-style tools: <b>Compass</b> (radius in cm), <b>Sticky note</b>, <b>Spo
  <div><b>← →</b> Previous / next page</div><div><b>+ / −</b> Zoom &nbsp; <b>0</b> Fit board</div>
  <div><b>Delete</b> Delete selected object</div><div><b>Ctrl+D</b> Duplicate selected</div>
  <div><b>Esc</b> Exit Present / close panels</div><div><b>Mouse wheel</b> Zoom at cursor</div>
+ <div><b>Ctrl+F</b> Find text on board</div><div><b>B</b> Black board &nbsp; <b>N</b> New page</div>
+ <div><b>F</b> Student view</div><div><b>Student view</b> Clean share screen with title + page controls</div>
+ <div><b>Symbols tab</b> π √ θ Δ and equation templates</div><div><b>Lessons tab</b> Saved lessons, recovery, attendance</div>
  </div>
  <div style="margin-top:16px;text-align:right"><button id="helpClose">Close</button></div></div></div>
 <script>
@@ -275,6 +303,7 @@ const WORLD={w:1760,h:1000};
 function status(t){$("status").textContent=t}
 const stripT=(k,v)=>k[0]==="_"?undefined:v;
 function snapshot(){undoStack.push(JSON.stringify(pages,stripT));if(undoStack.length>60)undoStack.shift();redoStack=[]}
+function saveRecovery(why){try{localStorage.setItem("tstudio-pc-recovery",JSON.stringify({pages,page,title:$("lessonTitle").value,student:$("student").value,subject:$("subject").value,when:Date.now(),why:why||""},stripT))}catch(e){}}
 function autosave(){try{localStorage.setItem("tstudio-pc",JSON.stringify({pages,page,title:$("lessonTitle").value,student:$("student").value,subject:$("subject").value,when:Date.now()},stripT));status("Autosaved "+new Date().toLocaleTimeString())}catch(e){}}
 let saveT=null;function queueSave(){clearTimeout(saveT);saveT=setTimeout(autosave,600)}
 function resize(){const r=$("boardWrap").getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
@@ -310,7 +339,7 @@ function bgFill(c,bg,W,H){
   c.font="16px Segoe UI";for(let i=-9;i<=9;i++){if(!i)continue;c.fillText(i,cx+i*80-6,cy+22);c.fillText(-i,cx+8,cy+i*80+5)}}
 }
 
-// ---- v3.9 ink engine: outline-filled strokes, gentle pressure, tapered ends ----
+// ---- v4.0 ink engine: outline-filled strokes, gentle pressure, tapered ends ----
 function inkBase(o){return o.size*(o.tool==="marker"?1.9:o.tool==="fine"?0.55:o.tool==="highlight"?3.1:o.tool==="chalk"?1.3:1)}
 function inkFactor(o,pr){
  if(!o.pressure)return 1;
@@ -472,7 +501,7 @@ function draw(){
   const b=objBox(selected);ctx.save();ctx.strokeStyle="#00c2a8";ctx.lineWidth=2.5/view.s;
   ctx.setLineDash([9/view.s,7/view.s]);ctx.strokeRect(b[0]-12,b[1]-12,b[2]-b[0]+24,b[3]-b[1]+24);ctx.restore()}
  ctx.restore();
- $("pgInfo").textContent="Page "+(page+1)+" / "+pages.length;
+ $("pgInfo").textContent="Page "+(page+1)+" / "+pages.length;const _sp=$("stuPage");if(_sp)_sp.textContent="Page "+(page+1)+" / "+pages.length;
  const zi=$("zoomInfo");if(zi)zi.textContent=Math.round(view.s*100)+"%";
  $("bgSel").value=pages[page].bg;
 }
@@ -491,7 +520,7 @@ function eraseAt(x,y){const p=pages[page],rad=14+size*2.2;let changed=false;
   else{const b=objBox(o);hit=x>b[0]-8&&x<b[2]+8&&y>b[1]-8&&y<b[3]+8}
   if(hit)changed=true;return!hit});return changed}
 let activePen=false,selected=null,selDrag=null,spotPos=null,curtainX=null;
-// ---- v3.9 writing-pad fix: ONE active pointer owns the board ----
+// ---- v4.0 writing-pad fix: ONE active pointer owns the board ----
 // Before: any second pointer (palm touch, barrel button, right-click, hover
 // after a lost pointerup) could hijack/overwrite the live stroke, and a
 // stuck stroke kept drawing while the pen merely hovered. Now: pen pre-empts
@@ -528,6 +557,8 @@ cv.addEventListener("pointerdown",e=>{
  if($("snap").checked&&["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline","compass"].includes(tool)){
   x=Math.round(x/40)*40;y=Math.round(y/40)*40}
  const effTool=barrel?"eraser":tool;
+ if($("boardLock")&&$("boardLock").checked&&!["laser","pan","spotlight","curtain","select"].includes(effTool)){
+  status("Board is locked — untick Lock board to write");activePtr=null;activePen=false;return}
  if(effTool==="select"){selected=null;
   for(let i=pages[page].objects.length-1;i>=0;i--){const b=objBox(pages[page].objects[i]);
    if(x>b[0]-10&&x<b[2]+10&&y>b[1]-10&&y<b[3]+10){selected=pages[page].objects[i];break}}
@@ -662,7 +693,7 @@ $("btnBlackboard").onclick=()=>{
 $("zoomIn").onclick=()=>zoom(1.2);$("zoomOut").onclick=()=>zoom(0.83);$("zoomFit").onclick=fit;
 $("btnUndo").onclick=()=>{if(!undoStack.length)return;redoStack.push(JSON.stringify(pages,stripT));pages=JSON.parse(undoStack.pop());page=Math.min(page,pages.length-1);rehydrate();draw();queueSave()};
 $("btnRedo").onclick=()=>{if(!redoStack.length)return;undoStack.push(JSON.stringify(pages,stripT));pages=JSON.parse(redoStack.pop());page=Math.min(page,pages.length-1);rehydrate();draw();queueSave()};
-$("btnClear").onclick=()=>{if(confirm("Clear this page?")){snapshot();pages[page].objects=[];draw();queueSave()}};
+$("btnClear").onclick=()=>{if(confirm("Clear this page?")){saveRecovery("before clear page");snapshot();pages[page].objects=[];draw();queueSave()}};
 $("pgPrev").onclick=()=>{page=Math.max(0,page-1);draw()};
 $("pgNext").onclick=()=>{page=Math.min(pages.length-1,page+1);draw()};
 $("pgAdd").onclick=()=>{snapshot();pages.splice(page+1,0,{bg:pages[page].bg,objects:[]});page++;draw();queueSave()};
@@ -697,9 +728,9 @@ function insertText(text,sz){snapshot();pages[page].objects.push({t:"text",x:90,
 $("btnPresent").onclick=()=>{document.body.classList.toggle("present");
  if(document.body.classList.contains("present"))document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
  else document.exitFullscreen&&document.exitFullscreen();setTimeout(()=>{resize();fit()},80)};
-$("btnNew").onclick=()=>{if(confirm("Start a new lesson? Unsaved work stays in autosave until you write.")){
+$("btnNew").onclick=()=>{if(confirm("Start a new lesson? The current lesson is kept in Lessons > Recovery.")){saveRecovery("before new lesson");
  pages=[{bg:"plain",objects:[]}];page=0;undoStack=[];redoStack=[];$("lessonTitle").value="Untitled lesson";fit();queueSave()}};
-function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.9",title:$("lessonTitle").value,
+function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"4.0",title:$("lessonTitle").value,
  student:$("student").value,subject:$("subject").value,pages:pages.map(p=>({bg:p.bg,objects:p.objects.map(o=>{const c={...o};delete c.img;Object.keys(c).forEach(k=>{if(k[0]==="_")delete c[k]});return c})}))},null,1)}
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $("btnSave").onclick=()=>{download(($("lessonTitle").value||"lesson").replace(/[^\w\- ]/g,"")+".tstudio.json",
@@ -854,6 +885,8 @@ function renderPanel(){
  if(tab==="calc")renderCalc(B);
  if(tab==="timer")renderTimer(B);
  if(tab==="class")renderClass(B);
+ if(tab==="symbols")renderSymbols(B);
+ if(tab==="lessons")renderLessons(B);
 }
 // ---- Calculator + graph ----
 function calcEval(expr){
@@ -947,7 +980,11 @@ addEventListener("keydown",e=>{
  else if(e.key==="t"||e.key==="T")document.querySelector('[data-tool="text"]').click();
  else if(e.key==="v"||e.key==="V")document.querySelector('[data-tool="select"]').click();
  else if(e.key==="0")fit();
- else if(e.key==="Escape"){document.body.classList.remove("present");
+ else if(e.ctrlKey&&e.key.toLowerCase()==="f"){e.preventDefault();searchBoard()}
+ else if(e.key==="b"||e.key==="B")$("btnBlackboard").click();
+ else if(e.key==="n"||e.key==="N")$("pgAdd").click();
+ else if(e.key==="f"||e.key==="F")toggleStudent();
+ else if(e.key==="Escape"){document.body.classList.remove("present");document.body.classList.remove("student");
   $("pagesModal").classList.remove("open");$("helpModal").classList.remove("open");setTimeout(()=>{resize();fit()},60)}
  else if((e.key==="Delete"||e.key==="Backspace")&&typeof selected!=="undefined"&&selected){
   snapshot();pages[page].objects=pages[page].objects.filter(o=>o!==selected);selected=null;draw();queueSave();status("Deleted")}
@@ -971,7 +1008,7 @@ resize();fit();timerShow();
 
 
 
-// ---- v3.9: text editor, pages overview, classroom tools, help ----
+// ---- v4.0: text editor, pages overview, classroom tools, help ----
 function editTextAt(x,y,existing,evt){
  const old=$("textEdit");if(old)old.remove();
  const ta=document.createElement("textarea");ta.id="textEdit";
@@ -1095,6 +1132,8 @@ $("btnRecPause").onclick=()=>{
   $("btnRecPause").textContent="Pause";status("Recording resumed")}};
 $("btnRecord").onclick=async()=>{
  if(recorder&&recorder.state!=="inactive"){recorder.stop();return}
+ for(const n of ["3","2","1"]){$("countDown").textContent=n;$("countDown").style.display="flex";
+  await new Promise(r=>setTimeout(r,650))}$("countDown").style.display="none";
  try{
   const q=$("recQuality").value;
   const fps=q==="efficient"?24:30;
@@ -1117,19 +1156,151 @@ $("btnRecord").onclick=async()=>{
    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
    a.download=($("lessonTitle").value||"Teaching-Studio-Lesson").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")+"."+ext;
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-   $("btnRecord").textContent="● Record lesson";$("btnRecPause").style.display="none";
+   $("btnRecord").textContent="● Record lesson";$("btnRecPause").style.display="none";$("recDot").style.display="none";
    status("Recording saved ("+(blob.size/1048576).toFixed(1)+" MB) — already compressed, no compressor needed");
   };
-  recorder.start(1000); recStart=Date.now();window._recPausedMs=0;window._recPauseAt=0;
+  recorder.start(1000); recStart=Date.now();$("recDot").style.display="inline";window._recPausedMs=0;window._recPauseAt=0;
   $("btnRecPause").style.display="";$("btnRecPause").textContent="Pause";
   recTick=setInterval(()=>{const sec=Math.floor((Date.now()-recStart-(window._recPausedMs||0)-(recorder&&recorder.state==="paused"?Date.now()-(window._recPauseAt||Date.now()):0))/1000);
-   $("btnRecord").textContent="■ Stop "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")},500);
+   $("btnRecord").textContent="■ Stop "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");
+   const mb=recChunks.reduce((a,c)=>a+c.size,0)/1048576;
+   status("Recording "+fmt(sec)+" • about "+mb.toFixed(1)+" MB so far • compressing while recording")},500);
   $("btnRecord").textContent="■ Stop 00:00";
  }catch(e){status("Recording could not start: "+e.message)}
 };
 
-// ---- Auto-update v3.9: retries, periodic + online checks, never interrupts recording ----
-const TS_VERSION="3.9";
+
+// ---- v4.0: student view, symbols, lesson library, recovery, attendance, search ----
+function toggleStudent(force){
+ const on=force!==undefined?force:!document.body.classList.contains("student");
+ document.body.classList.toggle("student",on);
+ if(on){$("studentTitle").textContent=$("lessonTitle").value||"Lesson";
+  $("studentMeta").textContent=$("subject").value+($("student").value?"  •  "+$("student").value:"")+
+   "  •  "+new Date().toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"})+
+   "  •  Next-Gen Scholars Academy";
+  status("Student view — share this window in Meet/Zoom. Esc exits.")}
+ setTimeout(()=>{resize();fit()},80)}
+$("btnStudent").onclick=()=>toggleStudent();
+$("stuExit").onclick=()=>toggleStudent(false);
+$("stuPrev").onclick=()=>$("pgPrev").click();
+$("stuNext").onclick=()=>$("pgNext").click();
+$("stuTimer").onclick=()=>{toggleStudent(false);openPanel("timer")};
+$("pgDel").onclick=()=>{if(pages.length===1){status("A lesson needs at least one page");return}
+ if(confirm("Delete page "+(page+1)+"?")){saveRecovery("before delete page");snapshot();
+  pages.splice(page,1);page=Math.min(page,pages.length-1);selected=null;draw();queueSave()}};
+$("largeUI").onchange=e=>{document.body.classList.toggle("largeUI",e.target.checked);
+ try{localStorage.setItem("tstudio-pc-largeui",e.target.checked?"1":"")}catch(err){}
+ setTimeout(()=>{resize();fit()},60)};
+try{if(localStorage.getItem("tstudio-pc-largeui")){$("largeUI").checked=true;document.body.classList.add("largeUI")}}catch(e){}
+$("boardLock").onchange=e=>status(e.target.checked?"Board locked — laser and page changes still work":"Board unlocked");
+function searchBoard(){
+ const q=prompt("Find text on the board (any page):");if(!q)return;
+ const needle=q.toLowerCase();
+ for(let i=0;i<pages.length;i++)for(const o of pages[i].objects){
+  if((o.t==="text"||o.t==="note")&&String(o.text||"").toLowerCase().includes(needle)){
+   page=i;selected=o;draw();status("Found on page "+(i+1)+": "+String(o.text).slice(0,70));return}}
+ status("Not found: "+q)}
+$("btnSearch").onclick=searchBoard;
+const SYMBOLS="π √ ² ³ ⁻¹ ÷ × ± ≤ ≥ ≠ ≈ θ λ Δ Ω ρ μ ° → ∞ ∫ Σ ½ ¼ ¾ ∠ ⊥ ∥ ∴ ∵ α β γ φ ω".split(" ");
+const TEMPLATES=[
+ ["Fraction","a / b"],["Square root","√(   )"],["Indices","xⁿ   x⁻¹   x⁰ = 1"],
+ ["Simultaneous equations","(1)  \n(2)  "],["Quadratic working","x = (−b ± √(b² − 4ac)) / 2a"],
+ ["Rearranging","Make ___ the subject:\n"],["Units check","Value = ___ unit"],
+ ["Worked example","Example:\nGiven:\nFormula:\nSubstitution:\nAnswer (with unit):"],
+ ["Exam technique","Read → Underline data → Formula → Substitute → Answer + unit → Check"],
+ ["Chemical equation","Reactants → Products"],["Mole triangle","n = m / Mr"],
+ ["pH working","pH = −log₁₀[H⁺] ="]];
+function renderSymbols(B){
+ B.innerHTML="<h4>Symbols — click to place on board</h4>";
+ const g=document.createElement("div");g.className="symGrid";
+ SYMBOLS.forEach(sym=>{const b=document.createElement("button");b.textContent=sym;
+  b.title="Place "+sym+" on board";b.onclick=()=>insertText(sym,44);g.appendChild(b)});
+ B.appendChild(g);
+ B.innerHTML+="<h4>Equation &amp; working templates</h4>";
+ TEMPLATES.forEach(t=>{const d=document.createElement("div");d.className="item";
+  d.innerHTML="<b>"+t[0]+"</b><br>"+t[1].replace(/\n/g,"<br>");
+  d.onclick=()=>insertText(t[1],36);B.appendChild(d)});
+ B.innerHTML+="<h4>Lesson stamps</h4>";
+ const stamps=[
+  ["Date + objective","Date: "+new Date().toLocaleDateString()+"\nObjective: By the end, I can "],
+  ["Success criteria","Success criteria:\n1. \n2. \n3. "],
+  ["Homework with due date","Homework (due next lesson):\n"],
+  ["Key vocabulary","Key words: "],
+  ["Common mistake","Common mistake to avoid: "]];
+ stamps.forEach(t=>{const b=document.createElement("button");b.className="classBtn";
+  b.textContent=t[0];b.onclick=()=>insertText(t[1],36);B.appendChild(b)});
+}
+function libLoad(){try{return JSON.parse(localStorage.getItem("tstudio-pc-library")||"[]")}catch(e){return[]}}
+function libSave(a){try{localStorage.setItem("tstudio-pc-library",JSON.stringify(a));return true}
+ catch(e){status("Storage full — export lessons as files, then delete old library lessons");return false}}
+function currentLessonData(){return{title:$("lessonTitle").value,student:$("student").value,
+ subject:$("subject").value,page,when:Date.now(),
+ pages:JSON.parse(JSON.stringify(pages,stripT))}}
+function openLessonData(d){saveRecovery("before opening saved lesson");
+ pages=d.pages;page=Math.min(d.page||0,pages.length-1);
+ $("lessonTitle").value=d.title||"Lesson";$("student").value=d.student||"";
+ if(d.subject)$("subject").value=d.subject;selected=null;rehydrate();fit();draw();queueSave()}
+function renderLessons(B){
+ B.innerHTML="<h4>Lesson library (saved on this PC)</h4>"+
+ '<button class="classBtn" id="libSaveBtn">Save current lesson to library</button>'+
+ '<button class="classBtn" id="libSummaryBtn">Add end-of-lesson summary page</button>'+
+ '<button class="classBtn" id="libCopyBtn">Copy lesson summary for WhatsApp</button>'+
+ '<div id="libList"></div><h4>Recovery</h4><div id="recBox"></div>'+
+ "<h4>Attendance (today)</h4><div id=\"attBox\"></div>"+
+ '<p style="color:var(--mut);font-size:12px">Library lessons stay on this PC and work offline. Use Save (top bar) for a file backup you can move.</p>';
+ B.querySelector("#libSaveBtn").onclick=()=>{
+  const a=libLoad();a.unshift(currentLessonData());
+  if(libSave(a.slice(0,40))){status("Saved to library: "+$("lessonTitle").value);renderLessons(B)}};
+ B.querySelector("#libSummaryBtn").onclick=()=>{snapshot();
+  const mk=(text,y,size,col)=>({t:"text",x:90,y,text,size:size||36,color:col||"#0f2233"});
+  pages.push({bg:"plain",objects:[
+   mk("Lesson summary",120,54),mk(($("lessonTitle").value||"")+"  •  "+$("subject").value+
+    ($("student").value?"  •  "+$("student").value:"")+"  •  "+new Date().toLocaleDateString(),200,32,"#1565c0"),
+   mk("Today I learned:\n\nWeak topic to practise:\n\nHomework:\n\nNext lesson focus:",290,38)]});
+  page=pages.length-1;draw();queueSave();status("Summary page added — fill it with your student")};
+ B.querySelector("#libCopyBtn").onclick=async()=>{
+  const txt="Next-Gen Scholars Academy — lesson summary\n"+
+   "Lesson: "+$("lessonTitle").value+"\nSubject: "+$("subject").value+
+   ($("student").value?"\nStudent: "+$("student").value:"")+
+   "\nDate: "+new Date().toLocaleDateString()+"\nPages: "+pages.length+
+   (lessonNotes?"\nNotes: "+lessonNotes:"");
+  try{await navigator.clipboard.writeText(txt);status("Lesson summary copied — paste into WhatsApp")}
+  catch(e){prompt("Copy this summary:",txt)}};
+ const list=B.querySelector("#libList"),a=libLoad();
+ if(!a.length)list.innerHTML='<p style="color:var(--mut);font-size:13px">No saved lessons yet.</p>';
+ a.forEach((d,i)=>{const div=document.createElement("div");div.className="item";
+  div.innerHTML="<b>"+(d.title||"Lesson")+"</b><br>"+(d.subject||"")+
+   (d.student?" • "+d.student:"")+" • "+(d.pages?d.pages.length:0)+" page(s)<br>"+
+   "<span style='color:var(--mut)'>"+new Date(d.when).toLocaleString()+" — click to open</span> ";
+  const del=document.createElement("button");del.textContent="Delete";
+  del.onclick=ev=>{ev.stopPropagation();if(confirm("Delete saved lesson '"+(d.title||"")+"'?")){
+   const arr=libLoad();arr.splice(i,1);libSave(arr);renderLessons(B)}};
+  div.appendChild(del);
+  div.onclick=()=>{openLessonData(d);status("Opened: "+(d.title||"Lesson"))};
+  list.appendChild(div)});
+ const recBox=B.querySelector("#recBox");let rec=null;
+ try{rec=JSON.parse(localStorage.getItem("tstudio-pc-recovery")||"null")}catch(e){}
+ if(rec&&rec.pages){recBox.innerHTML='<div class="item"><b>Recover previous board</b><br>'+
+   (rec.title||"Lesson")+" • "+new Date(rec.when).toLocaleString()+
+   (rec.why?"<br>"+rec.why:"")+"<br><span style='color:var(--mut)'>Click to restore it</span></div>";
+  recBox.firstChild.onclick=()=>{openLessonData(rec);status("Recovered previous board")}}
+ else recBox.innerHTML='<p style="color:var(--mut);font-size:13px">Nothing to recover.</p>';
+ const att=B.querySelector("#attBox");
+ let names=[];try{names=(localStorage.getItem("tstudio-pc-names")||"").split("\n").map(x=>x.trim()).filter(Boolean)}catch(e){}
+ if(!names.length)att.innerHTML='<p style="color:var(--mut);font-size:13px">Add student names in the Class tab first.</p>';
+ const today=new Date().toISOString().slice(0,10);let attData={};
+ try{attData=JSON.parse(localStorage.getItem("tstudio-pc-attendance")||"{}")}catch(e){}
+ if(attData.date!==today)attData={date:today,present:{}};
+ names.forEach(n=>{const row=document.createElement("label");row.className="attRow";
+  const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!attData.present[n];
+  cb.onchange=()=>{attData.present[n]=cb.checked;
+   try{localStorage.setItem("tstudio-pc-attendance",JSON.stringify(attData))}catch(e){}
+   status(n+(cb.checked?" present":" absent"))};
+  row.appendChild(cb);row.appendChild(document.createTextNode(n));att.appendChild(row)});
+}
+
+// ---- Auto-update v4.0: retries, periodic + online checks, never interrupts recording ----
+const TS_VERSION="4.0";
 const TS_FEED="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/version.json";
 function tsCmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
  for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}

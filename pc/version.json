@@ -1,6 +1,6 @@
 {
-  "version": "3.9",
+  "version": "4.0",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "b2772669947db1e88ffbc7f18b90856983c74bb3276af09e816c8c7b1d8b36d6",
-  "notes": "v3.9 stronger auto-update: retries automatically, checks every 30 minutes and when internet returns, never interrupts a recording (applies when recording stops), autosaves on close, and confirms when an update lands. Just open Teaching Studio with internet - no reinstall."
+  "sha256": "df2d763123ecdb28ffa4e28131598b8ca2915fc3305e8d3eb55f0e15574c3d74",
+  "notes": "v4.0 necessary teacher improvements: Student view for clean Meet/Zoom sharing, Symbols tab with maths/science symbols and equation templates, Lessons tab with saved lesson library, recovery of previous board, attendance, end-of-lesson summary page and WhatsApp summary copy, board lock, large UI, find text on any page, delete page, recording countdown with REC indicator and live size. Auto-updates by itself - just open Teaching Studio with internet."
 }

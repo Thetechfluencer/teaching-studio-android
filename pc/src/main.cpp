@@ -16,7 +16,7 @@
 #include <atomic>
 #include "WebView2.h"
 
-static const wchar_t* APP_VERSION = L"3.9";
+static const wchar_t* APP_VERSION = L"4.0";
 static const wchar_t* EXE_FEED =
     L"https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/exe-version.json";
 #define WM_UPDATE_READY (WM_APP + 1)
