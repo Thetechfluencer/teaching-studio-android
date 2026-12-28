@@ -8,10 +8,10 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=20;static final String VERSION_NAME="3.6";
+ static final int VERSION_CODE=21;static final String VERSION_NAME="3.7";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
- int recordQuality=1080;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO;
+ int recordQuality=1080;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO,recCompression=RecorderLogic.COMP_EFFICIENT;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   // v3.1: landscape by default so writing is large; Settings can release it.
@@ -41,13 +41,20 @@ public class MainActivity extends Activity{
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
-  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);
+  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);recCompression=prefs().getInt("recCompression",RecorderLogic.COMP_EFFICIENT);
   // v3.5 one-time quality-first migration (Praise: recording must not stop,
   // large clear file, efficient codec, no compressor needed afterwards).
   if(!prefs().getBoolean("qualityFirstV35",false)){
    recordQuality=1080;recHevc=true;recAudioKbps=192;recFps=30;recMaxMin=0;
    prefs().edit().putBoolean("qualityFirstV35",true).putInt("quality",1080).putBoolean("recHevc",true)
     .putInt("recAudioKbps",192).putInt("recFps",30).putInt("recMaxMin",0).apply();
+  }
+  // v3.7 one-time efficient-recording migration (Praise: compress while
+  // recording). Efficient becomes the default; Balanced/Maximum remain
+  // one tap away in Record and restore the larger-file settings.
+  if(!prefs().getBoolean("efficientRecV37",false)){
+   recCompression=RecorderLogic.COMP_EFFICIENT;recHevc=true;
+   prefs().edit().putBoolean("efficientRecV37",true).putInt("recCompression",recCompression).putBoolean("recHevc",true).apply();
   }
   board.eraserMode=prefs().getString("eraserMode","stroke");board.eraserSize=prefs().getFloat("eraserSize",36);board.pressureCurve=prefs().getString("pressureCurve","natural");board.pressureExp=prefs().getFloat("pressureExp",1f);board.smoothing=prefs().getInt("smoothing",1);
   board.palmReject=prefs().getBoolean("palmReject",true);board.stylusOnly=prefs().getBoolean("stylusOnly",false);board.recognizeShapes=prefs().getBoolean("recognize",false);
@@ -964,9 +971,12 @@ public class MainActivity extends Activity{
  void recordDialog(){
   boolean rec=RecordingService.recording,cd=RecordingService.countingDown;
   long freeMb=getFilesDir().getFreeSpace()/1048576;
-  int[] sz=RecorderLogic.scaledSize(2400,1080,recordQuality);
-  int br=RecorderLogic.smartBitrate(sz[0],sz[1],recFps,recHevc);
-  String preset=RecorderLogic.presetLabel(recordQuality,recFps,recHevc,br,recMic?recAudioKbps*1000:0);
+  android.util.DisplayMetrics dm=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+  int[] sz=RecorderLogic.scaledSize(dm.widthPixels,dm.heightPixels,recordQuality);
+  int effFps=RecorderLogic.effectiveFps(recCompression,recFps);
+  int effAudio=recMic?RecorderLogic.effectiveAudioKbps(recCompression,recAudioKbps)*1000:0;
+  int br=RecorderLogic.smartBitrate(sz[0],sz[1],effFps,recHevc,recCompression);
+  String preset=RecorderLogic.presetLabel(recordQuality,effFps,recHevc,br,effAudio,recCompression);
   String state=cd?"Starting in a few seconds… tap Stop to cancel"
    :rec?(RecordingService.paused?"❚❚ Paused at ":"● Recording ")+RecorderLogic.fmtClock(RecordingService.elapsedMs())
      +"  •  ~"+RecorderLogic.fmtSize(RecordingService.estimatedBytes())
@@ -979,6 +989,7 @@ public class MainActivity extends Activity{
   if(rec){acts.add("⚑ Mark this moment (chapter marker)");keys.add("mark");}
   if(rec||cd){acts.add("■ Stop & save MP4");keys.add("stop");}
   if(!rec&&!cd){
+   acts.add("Compression: "+RecorderLogic.compressionLabel(recCompression)+" — tap to change");keys.add("compression");
    acts.add("Quality: "+(recordQuality<=0?"Native":recordQuality+"p")+" — tap to change");keys.add("quality");
    acts.add("Frame rate: "+recFps+" fps — tap to change");keys.add("fps");
    acts.add("Microphone: "+(recMic?"ON ("+recAudioKbps+" kbps)":"OFF")+" — tap to change");keys.add("mic");
@@ -990,7 +1001,7 @@ public class MainActivity extends Activity{
   }
   if(!rec&&!cd){acts.add("Keep recording unstoppable — allow unrestricted battery");keys.add("battery");}
   acts.add("My recordings — play / share / delete");keys.add("library");
-  acts.add("Storage: "+freeMb+" MB free (~"+String.format(Locale.US,"%.1f",RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0))+" MB per minute)");keys.add("storage");
+  acts.add("Storage: "+freeMb+" MB free (~"+String.format(Locale.US,"%.1f",RecorderLogic.mbPerMinute(br,effAudio))+" MB per minute)");keys.add("storage");
   acts.add("Recording guide & honest limits");keys.add("guide");
   new AlertDialog.Builder(this).setTitle("Recording Studio\n"+state)
    .setItems(acts.toArray(new String[0]),(d,w)->{
@@ -1000,7 +1011,9 @@ public class MainActivity extends Activity{
      case "resume":serviceAction("RESUME");handler.postDelayed(this::recordDialog,350);break;
      case "mark":serviceAction("MARK");handler.postDelayed(this::recordDialog,350);break;
      case "stop":serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);break;
-     case "quality":{String[] o={"480p — small file","720p — clear, smaller file","1080p — large, very clear (recommended, no compressor needed)","Native — full screen size, largest and clearest"};
+     case "compression":{String[] o={"Efficient — compress while recording: smallest file, clear board writing/voice, no compressor needed afterwards (recommended)","Balanced — a little larger, more headroom for fast panning and simulations","Maximum quality — largest file, old quality-first rate"};
+       new AlertDialog.Builder(this).setTitle("Compression while recording").setMessage("The phone compresses every frame as you teach, so the saved MP4 is already small. Efficient suits board lessons; choose Balanced/Maximum for fast-moving simulations.").setItems(o,(dd,ww)->{recCompression=ww==1?RecorderLogic.COMP_BALANCED:ww==2?RecorderLogic.COMP_MAXIMUM:RecorderLogic.COMP_EFFICIENT;if(recCompression!=RecorderLogic.COMP_MAXIMUM)recHevc=true;prefs().edit().putInt("recCompression",recCompression).putBoolean("recHevc",recHevc).apply();recordDialog();}).show();break;}
+     case "quality":{String[] o={"480p — small file","720p — clear, smaller file","1080p — very clear (recommended)","Native — full screen size, largest and clearest"};
        new AlertDialog.Builder(this).setTitle("Recording quality").setItems(o,(dd,ww)->{recordQuality=ww==0?480:ww==1?720:ww==2?1080:0;prefs().edit().putInt("quality",recordQuality).apply();recordDialog();}).show();break;}
      case "fps":{String[] o={"24 fps — smaller file, fine for board writing","30 fps — smooth (recommended)","60 fps — smoothest, largest file, hotter phone"};
        new AlertDialog.Builder(this).setTitle("Frame rate").setItems(o,(dd,ww)->{recFps=ww==0?24:ww==1?30:60;prefs().edit().putInt("recFps",recFps).apply();recordDialog();}).show();break;}
@@ -1030,8 +1043,8 @@ public class MainActivity extends Activity{
         catch(Exception e){try{startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception e2){toast("Open Settings → Apps → Teaching Studio → Battery → Unrestricted");}}}
        break;}
      case "library":recordingsLibrary();break;
-     case "storage":toast(freeMb+" MB free. At this preset you can record about "+Math.max(0,(freeMb-400))/Math.max(1,Math.round(RecorderLogic.mbPerMinute(br,recMic?recAudioKbps*1000:0)))+" minutes.");recordDialog();break;
-     default:new AlertDialog.Builder(this).setTitle("Recording Studio guide").setMessage("Recordings save as MP4 in Movies/TeachingStudio, named after your lesson. Android always shows its own screen-capture permission and recording indicator — that is Android protecting you.\n\nWhile recording you can Pause/Resume, drop chapter Markers at key moments, and Stop & save from here, from the notification, or from the floating pill (turn it on above). The timer excludes paused time. Recording auto-saves safely if storage runs low, and a failed or under-2-second recording never leaves a corrupt file in your gallery.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — Android does not give this app that audio. Your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.\n\nDefault is quality-first: 1080p HEVC at 30 fps with 192 kbps voice — a large, very clear file using an efficient codec, so no compressor is needed afterwards. Recording never auto-stops by default, holds a wake lock, and safely rolls into a new Part file every 30 minutes without stopping your lesson, so even a phone crash cannot destroy a long recording. For unstoppable recording also allow unrestricted battery for Teaching Studio in Settings.").setPositiveButton("OK",null).show();
+     case "storage":toast(freeMb+" MB free. At this preset you can record about "+Math.max(0,(freeMb-200))/Math.max(1,Math.round(RecorderLogic.mbPerMinute(br,effAudio)))+" minutes.");recordDialog();break;
+     default:new AlertDialog.Builder(this).setTitle("Recording Studio guide").setMessage("Recordings save as MP4 in Movies/TeachingStudio, named after your lesson. Android always shows its own screen-capture permission and recording indicator — that is Android protecting you.\n\nWhile recording you can Pause/Resume, drop chapter Markers at key moments, and Stop & save from here, from the notification, or from the floating pill (turn it on above). The timer excludes paused time. Recording auto-saves safely if storage runs low, and a failed or under-2-second recording never leaves a corrupt file in your gallery.\n\nHonest limit: Google Meet / Zoom internal audio from other apps is NOT captured — Android does not give this app that audio. Your microphone is recorded, so student voices come through only if your phone speaker plays them near the mic (echo risk). Use headphones and ask students to type questions, or record inside Meet itself.\n\nDefault is Efficient compression while recording: the phone's hardware encoder compresses every frame as you teach (HEVC, up to 24 fps, 96 kbps voice), so the saved MP4 is already small and no compressor is needed afterwards. Balanced and Maximum quality are one tap away in Record for fast simulations or the largest file. Recording never auto-stops by default, holds a wake lock, and safely rolls into a new Part file every 30 minutes without stopping your lesson, so even a phone crash cannot destroy a long recording. For unstoppable recording also allow unrestricted battery for Teaching Studio in Settings.").setPositiveButton("OK",null).show();
     }
    }).show();
  }
@@ -1118,7 +1131,7 @@ public class MainActivity extends Activity{
   Intent i=new Intent(this,RecordingService.class);
   i.putExtra("code",RESULT_OK);i.putExtra("data",data);
   i.putExtra("quality",recordQuality);i.putExtra("fps",recFps);
-  i.putExtra("mic",recMic);i.putExtra("voiceMode",recVoiceMode);i.putExtra("audioBitrate",recAudioKbps*1000);
+  i.putExtra("mic",recMic);i.putExtra("voiceMode",recVoiceMode);i.putExtra("audioBitrate",recAudioKbps*1000);i.putExtra("compression",recCompression);
   i.putExtra("hevc",recHevc);i.putExtra("floating",recFloating);
   i.putExtra("countdown",recCountdown);i.putExtra("maxMs",recMaxMin*60000L);
   i.putExtra("title",board.lesson.title);

@@ -11,14 +11,34 @@ class RecorderLogic{
   w=Math.max(320,w/2*2);h=Math.max(240,h/2*2);
   return new int[]{w,h};
  }
- // Quality-first bitrate (Praise: large, clear file; efficient codec so no
- // compressor is needed afterwards). HEVC delivers the same clarity at
- // roughly 35% fewer bits than H.264, so 1080p HEVC stays uploadable
- // while handwriting, diagrams and small text remain razor sharp.
- static int smartBitrate(int w,int h,int fps,boolean hevc){
-  double bpp=hevc?0.085:0.13;
+ // Compression while recording (v3.7): the phone's hardware encoder
+ // compresses every frame as it is captured (HEVC/H.264 + AAC), so the
+ // file is already small when Stop is tapped -- no compressor afterwards
+ // and no second pass draining battery/storage. Board writing is mostly
+ // still, so Efficient mode spends far fewer bits than camera video
+ // while keeping handwriting/text readable; Balanced keeps more headroom
+ // for fast panning/simulations; Maximum is the old quality-first rate.
+ static final int COMP_EFFICIENT=0,COMP_BALANCED=1,COMP_MAXIMUM=2;
+ static int smartBitrate(int w,int h,int fps,boolean hevc){return smartBitrate(w,h,fps,hevc,COMP_MAXIMUM);}
+ static int smartBitrate(int w,int h,int fps,boolean hevc,int mode){
+  double bpp;
+  if(mode==COMP_EFFICIENT)bpp=hevc?0.032:0.050;
+  else if(mode==COMP_BALANCED)bpp=hevc?0.055:0.085;
+  else bpp=hevc?0.085:0.13;
   long br=Math.round((double)w*h*Math.max(10,fps)*bpp);
-  return (int)Math.max(800000,Math.min(20000000,br));
+  long floor=mode==COMP_EFFICIENT?500000:800000;
+  return (int)Math.max(floor,Math.min(20000000,br));
+ }
+ // Efficient caps frame rate/audio for size; the user's own settings are
+ // untouched and return in Balanced/Maximum.
+ static int effectiveFps(int mode,int fps){return mode==COMP_EFFICIENT?Math.min(Math.max(10,fps),24):fps;}
+ static int effectiveAudioKbps(int mode,int kbps){
+  if(mode==COMP_EFFICIENT)return Math.min(Math.max(64,kbps),96);
+  if(mode==COMP_BALANCED)return Math.min(Math.max(64,kbps),128);
+  return kbps;
+ }
+ static String compressionLabel(int mode){
+  return mode==COMP_BALANCED?"Balanced":mode==COMP_MAXIMUM?"Maximum quality":"Efficient (compress while recording)";
  }
  static long estimateBytes(int videoBitrate,int audioBitrate,long ms){
   if(ms<=0)return 0;
@@ -51,10 +71,10 @@ class RecorderLogic{
   long end=paused&&pauseStart>0?pauseStart:now;
   return Math.max(0,end-startedAt-Math.max(0,pausedAccum));
  }
- // Storage guard: quality-first files are large, so require 400 MB free to
+ // Storage guard: efficient files are small, so 200 MB free is enough to
  // start; during recording, only save-and-stop at the last 40 MB so a long
  // lesson is never cut early, yet the file is always finalised safely.
- static boolean canStart(long freeBytes){return freeBytes>400L*1048576L;}
+ static boolean canStart(long freeBytes){return freeBytes>200L*1048576L;}
  static boolean mustStopForStorage(long freeBytes){return freeBytes<40L*1048576L;}
  static boolean warnStorage(long freeBytes){return freeBytes<800L*1048576L;}
  // Safety rollover: a fresh Part file every 30 minutes protects a long
@@ -69,7 +89,10 @@ class RecorderLogic{
  static int audioSourceForVoiceMode(int mode){return mode==VOICE_OFF?1:7;} // MIC / VOICE_COMMUNICATION
  static String voiceModeLabel(int mode){return mode==VOICE_OFF?"Off (basic recording)":"Auto (voice enhancement)";}
  static String presetLabel(int quality,int fps,boolean hevc,int videoBitrate,int audioBitrate){
+  return presetLabel(quality,fps,hevc,videoBitrate,audioBitrate,COMP_MAXIMUM);
+ }
+ static String presetLabel(int quality,int fps,boolean hevc,int videoBitrate,int audioBitrate,int mode){
   String q=quality<=0?"Native":quality+"p";
-  return q+" • "+fps+" fps • "+(hevc?"HEVC":"H.264")+" • ~"+String.format(Locale.US,"%.1f",mbPerMinute(videoBitrate,audioBitrate))+" MB/min";
+  return q+" • "+fps+" fps • "+(hevc?"HEVC":"H.264")+" • "+compressionLabel(mode)+" • ~"+String.format(Locale.US,"%.1f",mbPerMinute(videoBitrate,audioBitrate))+" MB/min";
  }
 }

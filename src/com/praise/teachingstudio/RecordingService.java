@@ -2,7 +2,7 @@ package com.praise.teachingstudio;
 import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.database.Cursor;import android.graphics.PixelFormat;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.net.Uri;import android.os.*;import android.provider.MediaStore;import android.provider.Settings;import android.util.DisplayMetrics;import android.view.*;import android.widget.*;
 import java.io.File;import java.text.SimpleDateFormat;import java.util.*;
 /**
- * v3.5 Recording Studio engine (quality-first, unstoppable).
+ * v3.7 Recording Studio engine (compress while recording, unstoppable).
  * Transparent, user-initiated screen recording (MediaProjection + MediaRecorder):
  * countdown, pause/resume with pause-excluded timer, chapter markers, floating
  * control pill, notification Pause/Mark/Stop, mic on/off, H.264/HEVC, smart
@@ -16,7 +16,7 @@ public class RecordingService extends Service{
  static String lastPath="",lastName="",lastError="";
  static long startedAt=0,pausedAccum=0,pauseStart=0,lastDurationMs=0,lastSizeBytes=0;
  static int curWidth=0,curHeight=0,curBitrate=0,curAudioBitrate=0,curFps=30;
- static boolean curHevc=false,curMic=true,voiceFallback=false;static int curVoiceMode=RecorderLogic.VOICE_AUTO;
+ static boolean curHevc=false,curMic=true,voiceFallback=false,codecFallback=false;static int curVoiceMode=RecorderLogic.VOICE_AUTO,curCompression=RecorderLogic.COMP_EFFICIENT;
  static final ArrayList<Long> markers=new ArrayList<>();
  static final ArrayList<String> partNames=new ArrayList<>();
  static int partNumber=1;
@@ -81,9 +81,11 @@ public class RecordingService extends Service{
    long free=getFilesDir().getFreeSpace();
    if(!RecorderLogic.canStart(free))throw new IllegalStateException("Not enough storage ("+RecorderLogic.fmtSize(free)+" free). Free space, then record.");
    int code=intent.getIntExtra("code",0);Intent data=intent.getParcelableExtra("data");
-   int quality=intent.getIntExtra("quality",1080);curFps=intent.getIntExtra("fps",30);
-   curMic=intent.getBooleanExtra("mic",true);curVoiceMode=intent.getIntExtra("voiceMode",RecorderLogic.VOICE_AUTO);voiceFallback=false;
-   curAudioBitrate=curMic?intent.getIntExtra("audioBitrate",192000):0;
+   int quality=intent.getIntExtra("quality",1080);
+   curCompression=intent.getIntExtra("compression",RecorderLogic.COMP_EFFICIENT);
+   curFps=RecorderLogic.effectiveFps(curCompression,intent.getIntExtra("fps",30));
+   curMic=intent.getBooleanExtra("mic",true);curVoiceMode=intent.getIntExtra("voiceMode",RecorderLogic.VOICE_AUTO);voiceFallback=false;codecFallback=false;
+   curAudioBitrate=curMic?RecorderLogic.effectiveAudioKbps(curCompression,intent.getIntExtra("audioBitrate",192000)/1000)*1000:0;
    boolean wantHevc=intent.getBooleanExtra("hevc",true);
    boolean floating=intent.getBooleanExtra("floating",false);
    maxDurationMs=intent.getLongExtra("maxMs",0);
@@ -97,7 +99,7 @@ public class RecordingService extends Service{
    curWidth=size[0];curHeight=size[1];
    curHevc=wantHevc&&hevcEncoderAvailable();
    int bitrate=intent.getIntExtra("bitrate",0);
-   curBitrate=bitrate>0?bitrate:RecorderLogic.smartBitrate(curWidth,curHeight,curFps,curHevc);
+   curBitrate=bitrate>0?bitrate:RecorderLogic.smartBitrate(curWidth,curHeight,curFps,curHevc,curCompression);
    baseName=RecorderLogic.sanitize(title)+"_"+new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date());
    densityDpi=dm.densityDpi;partNumber=1;partNames.clear();storageWarned=false;
    String name=baseName+".mp4";
@@ -110,7 +112,7 @@ public class RecordingService extends Service{
    rec.start();
    recording=true;paused=false;pausedAccum=0;pauseStart=0;startedAt=System.currentTimeMillis();
    lastPath=outUri.toString();lastName=name;partNames.add(name);scheduleRollover();
-   refreshNotification("● Recording — "+RecorderLogic.presetLabel(quality,curFps,curHevc,curBitrate,curAudioBitrate));
+   refreshNotification("● Recording — "+RecorderLogic.presetLabel(quality,curFps,curHevc,curBitrate,curAudioBitrate,curCompression));
    if(floating)showOverlay();
    if(maxDurationMs>0){autoStop=()->{toast("Maximum recording time reached — saved");stopRec();stopSelf();};handler.postDelayed(autoStop,maxDurationMs);}
    storageWatch=new Runnable(){public void run(){
@@ -136,34 +138,41 @@ public class RecordingService extends Service{
   ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"w");
   if(fd==null){getContentResolver().delete(uri,null,null);throw new IllegalStateException("Could not open the recording file");}
   MediaRecorder r=Build.VERSION.SDK_INT>=31?new MediaRecorder(this):new MediaRecorder();
-  if(curMic)r.setAudioSource(RecorderLogic.audioSourceForVoiceMode(curVoiceMode));
+  r.setOnErrorListener((mr,what,extra)->{if(mr==rec){lastError="Recorder error "+what;stopRec();stopSelf();}});
+  // Fallback chain so compression/codec/voice choices can never stop a
+  // lesson: chosen voice+codec -> basic mic+codec -> basic mic+H.264
+  // (bitrate re-tuned for H.264 so the file stays efficient).
+  int[][] attempts=new int[][]{
+   {RecorderLogic.audioSourceForVoiceMode(curVoiceMode),curHevc?1:0},
+   {MediaRecorder.AudioSource.MIC,curHevc?1:0},
+   {MediaRecorder.AudioSource.MIC,0}};
+  Exception last=null;boolean prepared=false;
+  for(int i=0;i<attempts.length&&!prepared;i++){
+   int src=attempts[i][0];boolean hevc=attempts[i][1]==1;
+   if(i==1&&(!curMic||curVoiceMode==RecorderLogic.VOICE_OFF))continue;
+   if(i==2&&!curHevc)continue;
+   try{
+    if(i>0)r.reset();
+    configureRecorder(r,fd,src,hevc);
+    r.prepare();prepared=true;
+    if(i==1||(i==2&&curVoiceMode!=RecorderLogic.VOICE_OFF&&curMic)){voiceFallback=true;toast("Voice enhancement unavailable — using basic recording");}
+    if(i==2){codecFallback=true;curHevc=false;curBitrate=RecorderLogic.smartBitrate(curWidth,curHeight,curFps,false,curCompression);toast("HEVC unavailable — recording efficiently in H.264");}
+   }catch(Exception e){last=e;}
+  }
+  if(!prepared){try{r.release();}catch(Exception ignored){}try{fd.close();}catch(Exception ignored){}getContentResolver().delete(uri,null,null);throw last!=null?last:new IllegalStateException("Recorder could not start");}
+  return new Object[]{r,uri,fd};
+ }
+ void configureRecorder(MediaRecorder r,ParcelFileDescriptor fd,int audioSource,boolean hevc){
+  if(curMic)r.setAudioSource(audioSource);
   r.setVideoSource(MediaRecorder.VideoSource.SURFACE);
   r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
   r.setOutputFile(fd.getFileDescriptor());
   r.setVideoSize(curWidth,curHeight);
-  r.setVideoEncoder(curHevc?MediaRecorder.VideoEncoder.HEVC:MediaRecorder.VideoEncoder.H264);
+  r.setVideoEncoder(hevc?MediaRecorder.VideoEncoder.HEVC:MediaRecorder.VideoEncoder.H264);
   if(curMic){r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(curAudioBitrate);r.setAudioSamplingRate(48000);r.setAudioChannels(1);}
   r.setVideoFrameRate(curFps);
-  r.setVideoEncodingBitRate(curBitrate);
+  r.setVideoEncodingBitRate(RecorderLogic.smartBitrate(curWidth,curHeight,curFps,hevc,curCompression));
   try{r.setOrientationHint(rotationHint());}catch(Exception ignored){}
-  r.setOnErrorListener((mr,what,extra)->{if(mr==rec){lastError="Recorder error "+what;stopRec();stopSelf();}});
-  try{r.prepare();}
-  catch(Exception e){
-   if(!curMic||curVoiceMode==RecorderLogic.VOICE_OFF)throw e;
-   // Enhancement path unavailable on this phone: keep recording, basic mic.
-   voiceFallback=true;toast("Voice enhancement unavailable — using basic recording");
-   r.reset();r.setAudioSource(MediaRecorder.AudioSource.MIC);
-   r.setVideoSource(MediaRecorder.VideoSource.SURFACE);
-   r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-   r.setOutputFile(fd.getFileDescriptor());
-   r.setVideoSize(curWidth,curHeight);
-   r.setVideoEncoder(curHevc?MediaRecorder.VideoEncoder.HEVC:MediaRecorder.VideoEncoder.H264);
-   r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setAudioEncodingBitRate(curAudioBitrate);r.setAudioSamplingRate(48000);r.setAudioChannels(1);
-   r.setVideoFrameRate(curFps);r.setVideoEncodingBitRate(curBitrate);
-   try{r.setOrientationHint(rotationHint());}catch(Exception ignored){}
-   r.prepare();
-  }
-  return new Object[]{r,uri,fd};
  }
  void scheduleRollover(){
   if(rollover!=null)handler.removeCallbacks(rollover);

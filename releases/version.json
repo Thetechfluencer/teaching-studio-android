@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "3.6",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.6.apk.b64",
-  "sha256": "c26e6633704a03fa1a4dab3dac0d13b62b44e563d91ae5139904098b22fcb032",
-  "notes": "v3.6 Voice Isolation (offline): Auto (default) uses Android voice-communication capture for screen recordings and voice notes so supported phones apply device echo/noise processing before encoding; Off uses basic mic; automatic fallback to basic recording if enhancement unavailable. No upload/cloud/new permission. Honest limit: device processing, not guaranteed single-speaker extraction; nearby voices may remain. 183 tests passed."
+  "versionCode": 21,
+  "versionName": "3.7",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.7.apk.b64",
+  "sha256": "2cc0096de14e8a8bd658d01bbaeb59be7a0347e511789af236fc63a0ba6cd2f7",
+  "notes": "v3.7 Compress while recording: new Efficient default compresses every frame during capture (HEVC, up to 24 fps, 96 kbps voice, board-tuned bitrate) for roughly 70% smaller lesson files (about 7 MB/min on 1600x720) with no compressor afterwards. Balanced and Maximum quality remain in Record. Fallback to basic mic/efficient H.264 if needed; unstoppable recording and 30-min Parts unchanged. 189 tests passed."
 }

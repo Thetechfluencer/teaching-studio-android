@@ -258,7 +258,7 @@ public class TestMain{
   check("v34 sanitize empty",RecorderLogic.sanitize("***").equals("Lesson"));
   check("v34 elapsed excludes pause",RecorderLogic.elapsed(1000,5000,0,false,16000)==10000);
   check("v34 elapsed while paused",RecorderLogic.elapsed(1000,0,11000,true,99000)==10000);
-  check("v35 storage guards",!RecorderLogic.canStart(300L*1048576)&&RecorderLogic.canStart(900L*1048576)&&RecorderLogic.mustStopForStorage(30L*1048576)&&!RecorderLogic.mustStopForStorage(200L*1048576));
+  check("v37 storage guards",!RecorderLogic.canStart(150L*1048576)&&RecorderLogic.canStart(300L*1048576)&&RecorderLogic.mustStopForStorage(30L*1048576)&&!RecorderLogic.mustStopForStorage(200L*1048576));
   check("v34 too short",RecorderLogic.tooShort(500)&&!RecorderLogic.tooShort(5000));
   check("v34 preset label",RecorderLogic.presetLabel(720,30,false,2500000,128000).contains("720p")&&RecorderLogic.presetLabel(0,30,true,2500000,0).contains("HEVC"));
   check("v35 1080p hevc clear bitrate",RecorderLogic.smartBitrate(2400,1080,30,true)>6000000);
@@ -266,6 +266,15 @@ public class TestMain{
   check("v36 voice auto source",RecorderLogic.audioSourceForVoiceMode(RecorderLogic.VOICE_AUTO)==7);
   check("v36 voice off source",RecorderLogic.audioSourceForVoiceMode(RecorderLogic.VOICE_OFF)==1);
   check("v36 voice labels",RecorderLogic.voiceModeLabel(0).contains("Auto")&&RecorderLogic.voiceModeLabel(1).contains("Off"));
+  // v3.7 compress while recording
+  int effBr=RecorderLogic.smartBitrate(1600,720,24,true,RecorderLogic.COMP_EFFICIENT);
+  int oldBr=RecorderLogic.smartBitrate(1600,720,30,true,RecorderLogic.COMP_MAXIMUM);
+  check("v37 efficient much smaller",effBr<oldBr*0.4&&effBr>=500000);
+  check("v37 efficient mb/min",RecorderLogic.mbPerMinute(effBr,96000)<8.0);
+  check("v37 balanced between",RecorderLogic.smartBitrate(1600,720,30,true,RecorderLogic.COMP_BALANCED)>effBr&&RecorderLogic.smartBitrate(1600,720,30,true,RecorderLogic.COMP_BALANCED)<oldBr);
+  check("v37 h264 efficient still small",RecorderLogic.smartBitrate(1600,720,24,false,RecorderLogic.COMP_EFFICIENT)<oldBr*0.6);
+  check("v37 effective fps/audio caps",RecorderLogic.effectiveFps(RecorderLogic.COMP_EFFICIENT,30)==24&&RecorderLogic.effectiveFps(RecorderLogic.COMP_MAXIMUM,30)==30&&RecorderLogic.effectiveAudioKbps(RecorderLogic.COMP_EFFICIENT,192)==96&&RecorderLogic.effectiveAudioKbps(RecorderLogic.COMP_BALANCED,192)==128&&RecorderLogic.effectiveAudioKbps(RecorderLogic.COMP_MAXIMUM,192)==192);
+  check("v37 labels",RecorderLogic.compressionLabel(0).contains("Efficient")&&RecorderLogic.presetLabel(1080,24,true,effBr,96000,0).contains("MB/min"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }
