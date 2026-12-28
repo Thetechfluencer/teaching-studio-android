@@ -1,6 +1,6 @@
 {
-  "version": "3.1",
+  "version": "3.2",
   "exeUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.exe.b64",
-  "sha256": "12e93f7b02e9713283aa2a6550fdce3062c6688572debceb583d00ebf4acbbdb",
-  "notes": "Teaching Studio standalone Windows app v3.1"
+  "sha256": "feb9686721a5314d37bcbdaf5339bd40449a4ae7e238660144362a5296fd8472",
+  "notes": "Teaching Studio standalone Windows app v3.2"
 }

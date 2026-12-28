@@ -1,6 +1,6 @@
 {
-  "version": "3.1",
+  "version": "3.2",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "74e46539bc2cd7d0f88267ef9d11221a7598ea5c56d82c12184cfa8e61179156",
-  "notes": "v3.1 World-class layout: one clean top row at laptop widths, grouped tools, bigger board. New: pressure-true pen, Pen-only palm rejection, Select/move/duplicate/delete, ruler/protractor/number line, snap-to-grid, proper text editor, pages overview with reorder, searchable formulas/questions plus more IGCSE/A-Level content, Classroom tab (random student picker, dice/coin, exit-ticket/homework stamps, 5-page lesson template, private lesson notes), record pause/resume, help/shortcuts. Writing stays exactly as written. Auto-update without reinstalling."
+  "sha256": "784ab6999629c9fc030a87dee17c3a393d453b5484d572a3391082c4e900fa9b",
+  "notes": "v3.2 Presentable writing area: seamless full-bleed white board (no grey frame), smoother pressure-true ink with coalesced pen sampling and light stabilisation, pen-size ring cursor, faint writing guides with margin line (Guides toggle), Next-Gen watermark, slimmer elegant bars, Present mode fully clean until hover. Writing stays exactly as written. Auto-update without reinstalling."
 }
