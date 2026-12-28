@@ -1,6 +1,6 @@
 {
-  "version": "3.2",
+  "version": "3.3",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "784ab6999629c9fc030a87dee17c3a393d453b5484d572a3391082c4e900fa9b",
-  "notes": "v3.2 Presentable writing area: seamless full-bleed white board (no grey frame), smoother pressure-true ink with coalesced pen sampling and light stabilisation, pen-size ring cursor, faint writing guides with margin line (Guides toggle), Next-Gen watermark, slimmer elegant bars, Present mode fully clean until hover. Writing stays exactly as written. Auto-update without reinstalling."
+  "sha256": "d6ec6ebed03a6abb66f4aeafbdce9b96014ef32eb8c9593c9235189ea6027382",
+  "notes": "v3.3 Perfect writing + Black board: new ink engine draws each stroke as one smooth filled outline (no scalloped edges), adaptive 1-euro jitter filtering (strong when slow, low lag when fast), gentle pressure curve so strokes never blob, tapered stroke ends, predicted pen points, cached stroke outlines and frame-synced drawing. Black board button gives white chalk on a dark board like OpenBoard; chalk tool with soft edge. Wider page, slimmer bars, bigger writing area. Saved lessons render smoother too. Auto-update without reinstalling."
 }

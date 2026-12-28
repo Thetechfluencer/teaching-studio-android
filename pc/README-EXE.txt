@@ -1,4 +1,4 @@
-TEACHING STUDIO v3.2 — STANDALONE WINDOWS APP
+TEACHING STUDIO v3.3 — STANDALONE WINDOWS APP
 Next-Gen Scholars Academy
 
 This is a real standalone application. It is NOT a Chrome/Edge page and
@@ -26,7 +26,7 @@ AUTO-UPDATE (no reinstall, ever)
 - Offline? Everything still works; updates simply wait.
 
 TEACHER TOOLS INSIDE
-Pen, fine pen, marker, highlighter, eraser, text, shapes, axes, laser
+Pen, fine pen, chalk, marker, highlighter, eraser, text, shapes, axes, laser
 pointer, pan/zoom, undo/redo, colours/sizes, XP-Pen Deco 640 pressure,
 pages, backgrounds (plain/graph/ruled/dotted/axes/dark/green), lesson
 title/student/subject, timer + stopwatch, formula library, question bank
@@ -50,13 +50,13 @@ NOTES
 - Allow microphone access the first time you press Record lesson.
 - App data lives in %LOCALAPPDATA%\TeachingStudio (safe to leave alone).
 
-NEW IN v3.2
-Cleaner one-row layout, pressure-true pen, Pen-only palm rejection,
-Select/move, ruler/protractor/number line, snap-to-grid, text editor,
-pages overview, searchable library, Classroom tools (student picker,
-dice, stamps, lesson template, private notes), record pause/resume.
-Press ? in the app for shortcuts.
-
-NEW IN v3.2
-Seamless full-bleed writing board with faint guides (toggle: Guides),
-smoother pressure ink, pen-size ring cursor, clean Present mode.
+NEW IN v3.3 — PERFECT WRITING + BLACK BOARD
+New ink engine: strokes are drawn as one smooth filled outline (no more
+scalloped segment edges), hand jitter is filtered adaptively (strong when
+you write slowly, almost no lag when fast), pressure changes width gently
+so strokes never blob, and stroke ends taper cleanly. Your letter shapes
+are never restructured. Predicted pen points keep ink under your nib.
+Black board button (left panel): white chalk on a dark board, like
+OpenBoard — click again for the white board. Chalk tool also works on
+green/dark backgrounds. Wider page and slimmer bars give a bigger
+writing area. Writing already saved in lessons also renders smoother.
