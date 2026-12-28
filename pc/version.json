@@ -1,6 +1,6 @@
 {
-  "version": "2.1",
+  "version": "3.0",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "0b2cc919068f2212963da285f8948803647c324805ce2e4e92790e612a425d0e",
-  "notes": "v2.1 Auto-update: checks for a newer version on open and applies it without reinstalling; the Start launcher also updates the file itself. All v2.0 teacher tools kept: whiteboard, Deco 640 pressure, formulas, question bank, calculator/graph, periodic table, timer, record-while-compressing with voice isolation, PNG/PDF export, Present mode."
+  "sha256": "7b96c682fa544b40e691de725a0929e1fefcf614523db1df729c8cf7d0f88d76",
+  "notes": "v3.0 Standalone Windows app (Teaching-Studio.exe, own window, no browser). All teacher tools kept: whiteboard, Deco 640 pressure, formulas, question bank, calculator/graph, periodic table, timer, record-while-compressing with voice isolation, PNG/PDF export, Present mode. Auto-update without reinstalling."
 }

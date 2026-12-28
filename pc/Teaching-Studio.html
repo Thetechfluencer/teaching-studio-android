@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teaching Studio PC v2.1 — Next-Gen Scholars Academy</title>
+<title>Teaching Studio v3.0 — Next-Gen Scholars Academy</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
 :root{--bg:#0f2233;--panel:#16324a;--panel2:#1d4060;--ink:#fff;--mut:#b9d2e4;--acc:#00b8a9;--acc2:#ffb020;--red:#ff5252}
@@ -44,9 +44,9 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 @media(max-width:900px){#side{width:240px}#tools{width:76px}}
 </style></head>
 <script>
-/* Teaching Studio PC auto-update bootstrap v2.1 */
+/* Teaching Studio PC auto-update bootstrap v3.0 */
 (function(){try{
- var BUNDLED="2.1";
+ var BUNDLED="3.0";
  function cmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
   for(var i=0;i<Math.max(a.length,b.length);i++){var d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
  window.__tsCmp=cmp; window.__tsBundled=BUNDLED;
@@ -58,7 +58,7 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 </script>
 <body>
 <div id="top">
- <div id="logo">Teaching <span>Studio</span> PC <small>v2.1</small></div>
+ <div id="logo">Teaching <span>Studio</span> <small>v3.0</small></div>
  <input type="text" id="lessonTitle" value="Untitled lesson" size="18" title="Lesson title">
  <input type="text" id="student" placeholder="Student name" size="13">
  <select id="subject"><option>Mathematics</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
@@ -261,7 +261,7 @@ $("btnPresent").onclick=()=>{document.body.classList.toggle("present");
  else document.exitFullscreen&&document.exitFullscreen();setTimeout(()=>{resize();fit()},80)};
 $("btnNew").onclick=()=>{if(confirm("Start a new lesson? Unsaved work stays in autosave until you write.")){
  pages=[{bg:"plain",objects:[]}];page=0;undoStack=[];redoStack=[];$("lessonTitle").value="Untitled lesson";fit();queueSave()}};
-function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"2.1",title:$("lessonTitle").value,
+function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.0",title:$("lessonTitle").value,
  student:$("student").value,subject:$("subject").value,pages:pages.map(p=>({bg:p.bg,objects:p.objects.map(o=>{const c={...o};delete c.img;return c})}))},null,1)}
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $("btnSave").onclick=()=>{download(($("lessonTitle").value||"lesson").replace(/[^\w\- ]/g,"")+".tstudio.json",
@@ -529,7 +529,7 @@ $("btnRecord").onclick=async()=>{
 };
 
 // ---- Auto-update: checks GitHub on open, downloads newer version, applies on reload ----
-const TS_VERSION="2.1";
+const TS_VERSION="3.0";
 const TS_FEED="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/version.json";
 function tsCmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
  for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
