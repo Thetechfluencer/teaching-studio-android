@@ -1,11 +1,11 @@
-# Teaching Studio for PC (Windows) v1.0
+# Teaching Studio for PC (Windows) v2.1
 
 Offline teaching whiteboard for Windows PCs — same Teaching Studio family
 as the Android app in this repository. No installation, no account,
 no internet needed.
 
 ## Download and run (recommended, ~26 KB zip)
-1. Download `Teaching-Studio-PC-v1.0.zip` (or clone this repo and open `pc/`).
+1. Download `Teaching-Studio-PC-v2.1.zip` (or clone this repo and open `pc/`).
 2. Unzip anywhere, double-click **Start Teaching Studio.bat**.
    It opens as a clean app window in Microsoft Edge.
    Or double-click `Teaching-Studio.html` in any browser.
@@ -36,4 +36,12 @@ recommended download. Keep the exe's console window open while teaching.
 
 ## Notes
 Lessons autosave in the browser on that PC; use Save lesson for a portable
-file. PDF import is not in PC v1.0 (image insert + PDF export are).
+file. PDF import is not in PC v2.1 (image insert + PDF export are).
+
+## Auto-update (v2.1)
+On open with internet, Teaching Studio PC checks `pc/version.json`,
+downloads the newer `Teaching-Studio.html`, verifies its SHA-256, and
+applies it on restart — no reinstall. The `Start Teaching Studio.bat`
+launcher also updates the file itself before opening (old copy kept as
+`Teaching-Studio.backup.html`). Offline, everything still works.
+Manual check: the Update button at the top of the app.

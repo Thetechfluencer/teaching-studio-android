@@ -1,0 +1,6 @@
+{
+  "version": "2.1",
+  "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
+  "sha256": "0b2cc919068f2212963da285f8948803647c324805ce2e4e92790e612a425d0e",
+  "notes": "v2.1 Auto-update: checks for a newer version on open and applies it without reinstalling; the Start launcher also updates the file itself. All v2.0 teacher tools kept: whiteboard, Deco 640 pressure, formulas, question bank, calculator/graph, periodic table, timer, record-while-compressing with voice isolation, PNG/PDF export, Present mode."
+}

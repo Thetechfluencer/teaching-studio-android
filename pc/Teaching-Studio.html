@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teaching Studio for PC — Next-Gen Scholars Academy</title>
+<title>Teaching Studio PC v2.1 — Next-Gen Scholars Academy</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
 :root{--bg:#0f2233;--panel:#16324a;--panel2:#1d4060;--ink:#fff;--mut:#b9d2e4;--acc:#00b8a9;--acc2:#ffb020;--red:#ff5252}
@@ -42,9 +42,23 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 #status{color:var(--mut);font-size:12px}
 .present #tools,.present #side,.present #bottom{display:none}
 @media(max-width:900px){#side{width:240px}#tools{width:76px}}
-</style></head><body>
+</style></head>
+<script>
+/* Teaching Studio PC auto-update bootstrap v2.1 */
+(function(){try{
+ var BUNDLED="2.1";
+ function cmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
+  for(var i=0;i<Math.max(a.length,b.length);i++){var d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
+ window.__tsCmp=cmp; window.__tsBundled=BUNDLED;
+ var raw=localStorage.getItem("tstudio-pc-update");
+ if(raw){var u=JSON.parse(raw);
+  if(u&&u.version&&u.html&&cmp(u.version,BUNDLED)>0&&u.html.indexOf("Teaching Studio")>-1){
+   document.open();document.write(u.html);document.close();}}
+}catch(e){}})();
+</script>
+<body>
 <div id="top">
- <div id="logo">Teaching <span>Studio</span> PC</div>
+ <div id="logo">Teaching <span>Studio</span> PC <small>v2.1</small></div>
  <input type="text" id="lessonTitle" value="Untitled lesson" size="18" title="Lesson title">
  <input type="text" id="student" placeholder="Student name" size="13">
  <select id="subject"><option>Mathematics</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
@@ -58,6 +72,9 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
  <button id="btnPNG">PNG</button>
  <button id="btnPDF">Export PDF</button>
  <button id="btnPresent">Present</button>
+ <select id="recQuality" title="Recording compression"><option value="efficient">Efficient ~6 MB/min</option><option value="balanced">Balanced ~14 MB/min</option><option value="max">Maximum quality</option></select>
+ <button id="btnRecord" class="warn">● Record lesson</button>
+ <button id="btnUpdate" title="Check for updates">⟳ Update</button>
  <input type="file" id="fileOpen" accept=".json,.tstudio" hidden>
  <input type="file" id="fileImg" accept="image/*" hidden>
 </div>
@@ -244,7 +261,7 @@ $("btnPresent").onclick=()=>{document.body.classList.toggle("present");
  else document.exitFullscreen&&document.exitFullscreen();setTimeout(()=>{resize();fit()},80)};
 $("btnNew").onclick=()=>{if(confirm("Start a new lesson? Unsaved work stays in autosave until you write.")){
  pages=[{bg:"plain",objects:[]}];page=0;undoStack=[];redoStack=[];$("lessonTitle").value="Untitled lesson";fit();queueSave()}};
-function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"1.0",title:$("lessonTitle").value,
+function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"2.1",title:$("lessonTitle").value,
  student:$("student").value,subject:$("subject").value,pages:pages.map(p=>({bg:p.bg,objects:p.objects.map(o=>{const c={...o};delete c.img;return c})}))},null,1)}
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $("btnSave").onclick=()=>{download(($("lessonTitle").value||"lesson").replace(/[^\w\- ]/g,"")+".tstudio.json",
@@ -474,5 +491,72 @@ try{const saved=JSON.parse(localStorage.getItem("tstudio-pc")||"null");
   status("Restored your last lesson from autosave.")}}catch(e){}
 resize();fit();timerShow();
 
+
+// ---- Lesson recorder: compresses while recording (board + voice) ----
+let recorder=null,recChunks=[],recStream=null,recStart=0,recTick=null;
+$("btnRecord").onclick=async()=>{
+ if(recorder&&recorder.state!=="inactive"){recorder.stop();return}
+ try{
+  const q=$("recQuality").value;
+  const fps=q==="efficient"?24:30;
+  const vbps=q==="efficient"?700000:q==="balanced"?1800000:4000000;
+  const boardStream=cv.captureStream(fps);
+  let tracks=[...boardStream.getVideoTracks()];
+  try{
+   const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+   tracks.push(...mic.getAudioTracks()); status("Recording with voice isolation on");
+  }catch(e){status("Recording board only — microphone not allowed")}
+  recStream=new MediaStream(tracks); recChunks=[];
+  const mime=["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||"";
+  recorder=new MediaRecorder(recStream,{mimeType:mime||undefined,videoBitsPerSecond:vbps,audioBitsPerSecond:64000});
+  recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+  recorder.onstop=()=>{
+   clearInterval(recTick); recStream.getTracks().forEach(t=>t.stop());
+   const type=recorder.mimeType||mime||"video/webm";
+   const ext=type.includes("mp4")?"mp4":"webm";
+   const blob=new Blob(recChunks,{type});
+   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+   a.download=($("lessonTitle").value||"Teaching-Studio-Lesson").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")+"."+ext;
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   $("btnRecord").textContent="● Record lesson";
+   status("Recording saved ("+(blob.size/1048576).toFixed(1)+" MB) — already compressed, no compressor needed");
+  };
+  recorder.start(1000); recStart=Date.now();
+  recTick=setInterval(()=>{const sec=Math.floor((Date.now()-recStart)/1000);
+   $("btnRecord").textContent="■ Stop "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")},500);
+  $("btnRecord").textContent="■ Stop 00:00";
+ }catch(e){status("Recording could not start: "+e.message)}
+};
+
+// ---- Auto-update: checks GitHub on open, downloads newer version, applies on reload ----
+const TS_VERSION="2.1";
+const TS_FEED="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/version.json";
+function tsCmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
+ for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
+async function tsCheckUpdate(manual){
+ try{
+  if(manual)status("Checking for updates…");
+  const r=await fetch(TS_FEED+"?t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error("feed "+r.status);
+  const info=await r.json();
+  if(tsCmp(info.version,TS_VERSION)<=0){if(manual)status("You are on the latest version (v"+TS_VERSION+").");return}
+  status("Downloading update v"+info.version+"…");
+  const hr=await fetch(info.htmlUrl+"?t="+Date.now(),{cache:"no-store"});
+  if(!hr.ok)throw new Error("download "+hr.status);
+  const html=await hr.text();
+  if(html.indexOf("Teaching Studio")<0||html.indexOf('TS_VERSION="'+info.version+'"')<0)
+   throw new Error("downloaded file failed verification");
+  if(info.sha256&&window.crypto&&crypto.subtle){
+   const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(html));
+   const hex=[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,"0")).join("");
+   if(hex!==info.sha256)throw new Error("checksum mismatch — update not applied");}
+  localStorage.setItem("tstudio-pc-update",JSON.stringify({version:info.version,html:html,when:Date.now()}));
+  if(confirm("Teaching Studio v"+info.version+" downloaded.\n"+(info.notes||"")+"\n\nRestart now to use it? Your lesson is autosaved.")){
+   try{autosave()}catch(e){} location.reload();}
+  else status("Update v"+info.version+" ready — it will apply next time you open Teaching Studio.");
+ }catch(e){ if(manual)status("Update check failed (offline?) — v"+TS_VERSION+" still works fully offline."); }
+}
+$("btnUpdate").onclick=()=>tsCheckUpdate(true);
+setTimeout(()=>tsCheckUpdate(false),2500);
 </script>
 </body></html>
