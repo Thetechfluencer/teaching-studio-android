@@ -1,6 +1,6 @@
 {
-  "version": "3.4",
+  "version": "3.5",
   "exeUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.exe.b64",
-  "sha256": "222a7b1d575535d192cbc224e3d9217da2ba44b551d97c9a7304a35eabd9c72f",
-  "notes": "Teaching Studio standalone Windows app v3.4 - natural ink, less smoothing, Ink slider; installer with Desktop + Start Menu shortcuts"
+  "sha256": "e11f4db86efc77a1b2bc1e29029542dee6a6648d6d62029be3dd1104b2ce53da",
+  "notes": "Teaching Studio v3.5 - OpenBoard-style features, natural ink, installer with Desktop + Start Menu shortcuts"
 }

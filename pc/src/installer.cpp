@@ -10,7 +10,7 @@
 #include <vector>
 
 #define IDR_PAYLOAD 201
-static const wchar_t* VERSION = L"3.4";
+static const wchar_t* VERSION = L"3.5";
 
 static std::wstring KnownFolder(int csidl) {
     wchar_t buf[MAX_PATH] = {0};
@@ -122,7 +122,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR cmdLine, int) {
     std::wstring dir = InstallDir();
     std::wstring exe = dir + L"\\Teaching-Studio.exe";
     if (!silent && MessageBoxW(nullptr,
-        L"Install Teaching Studio v3.4?\n\n"
+        L"Install Teaching Studio v3.5?\n\n"
         L"It will be installed for your account (no administrator needed), "
         L"with a Desktop icon and a Start Menu shortcut.\n\n"
         L"Natural ink: writing follows your exact hand, with an Ink slider "
@@ -142,7 +142,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR cmdLine, int) {
     RegisterUninstall(dir, exe);
 
     if (!silent) {
-        std::wstring msg = L"Teaching Studio v3.4 is installed.\n\n";
+        std::wstring msg = L"Teaching Studio v3.5 is installed.\n\n";
         msg += desk ? L"Desktop icon: created.\n" : L"Desktop icon: could not be created.\n";
         msg += start ? L"Start Menu shortcut: created.\n\n" : L"Start Menu shortcut: could not be created.\n\n";
         msg += L"Open Teaching Studio now?";

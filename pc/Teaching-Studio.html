@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teaching Studio v3.4 — Next-Gen Scholars Academy</title>
+<title>Teaching Studio v3.5 — Next-Gen Scholars Academy</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
 :root{--bg:#0f2233;--panel:#16324a;--panel2:#1d4060;--ink:#fff;--mut:#b9d2e4;--acc:#00b8a9;--acc2:#ffb020;--red:#ff5252}
@@ -43,7 +43,7 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 .present #tools,.present #side,.present #bottom{display:none}
 @media(max-width:900px){#side{width:240px}#tools{width:76px}}
 
-/* ===== v3.4 world-class layout ===== */
+/* ===== v3.5 world-class layout ===== */
 :root{--bg:#0b1c2c;--panel:#102a40;--panel2:#173a56;--line:#24506f;--acc:#00c2a8;--acc2:#ffb020}
 body{font-size:14px}
 button{border-color:var(--line);border-radius:9px;padding:7px 11px;transition:filter .12s,background .12s}
@@ -92,7 +92,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .present #top{opacity:.14}.present #top:hover{opacity:1}
 @media(max-width:1100px){#tools{width:112px}#side{width:285px}#student{display:none}}
 
-/* v3.4 layout fit fixes */
+/* v3.5 layout fit fixes */
 #top{flex-wrap:wrap;overflow:visible}
 #top button{padding:6px 8px;font-size:12.5px}
 #logo{font-size:16px}
@@ -110,7 +110,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:1450px){#bottom{gap:5px}.sw{width:23px;height:23px}input[type=range]{width:76px}#status{font-size:11px}#bottom button{padding:6px 7px;font-size:12px}}
 #tabs{flex-wrap:nowrap}#tabs button{font-size:11.5px;padding:8px 1px}
 
-/* ===== v3.4 presentable writing area ===== */
+/* ===== v3.5 presentable writing area ===== */
 :root{--bg:#0a1a29;--panel:#0e2639;--panel2:#16344c;--line:#214a67;--acc:#00c2a8;--acc2:#ffb020}
 #top{padding:6px 12px;gap:7px;background:linear-gradient(180deg,#12304a,#0e2639)}
 #bottom{padding:6px 12px;background:linear-gradient(0deg,#12304a,#0e2639)}
@@ -129,7 +129,7 @@ button{border-radius:10px}
 #status{opacity:.85}
 @media(max-width:1100px){#tools{width:104px}}
 
-/* ===== v3.4 perfect ink + black board ===== */
+/* ===== v3.5 perfect ink + black board ===== */
 #top{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 #top>*{flex:0 0 auto}
 #bottom{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
@@ -141,9 +141,9 @@ button{border-radius:10px}
 @media(max-width:1280px){#recQuality{display:none}}
 </style></head>
 <script>
-/* Teaching Studio PC auto-update bootstrap v3.4 */
+/* Teaching Studio PC auto-update bootstrap v3.5 */
 (function(){try{
- var BUNDLED="3.4";
+ var BUNDLED="3.5";
  function cmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
   for(var i=0;i<Math.max(a.length,b.length);i++){var d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
  window.__tsCmp=cmp; window.__tsBundled=BUNDLED;
@@ -155,7 +155,7 @@ button{border-radius:10px}
 </script>
 <body>
 <div id="top">
- <div id="logo">Teaching <span>Studio</span> <small>v3.4</small></div>
+ <div id="logo">Teaching <span>Studio</span> <small>v3.5</small></div>
  <input type="text" id="lessonTitle" value="Untitled lesson" size="18" title="Lesson title">
  <input type="text" id="student" placeholder="Student name" size="13">
  <select id="subject"><option value="Mathematics">Maths</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
@@ -193,10 +193,16 @@ button{border-radius:10px}
   <button data-tool="ruler">Ruler (cm)</button>
   <button data-tool="protractor">Protractor</button>
   <button data-tool="numberline">Number line</button>
+  <button data-tool="compass" title="Compass: drag from centre to set radius (cm shown)">Compass</button>
+  <button data-tool="note" title="Sticky note: click board, type, click away">Sticky note</button>
   <h4>Board</h4>
   <button data-tool="pan">Pan / move</button>
   <button data-tool="laser">Laser <span class="k">L</span></button>
+  <button data-tool="spotlight" title="Spotlight: dim the board except where you point">Spotlight</button>
+  <button data-tool="curtain" title="Curtain: drag to reveal the board gradually">Curtain</button>
   <button id="btnImg">Add image</button>
+  <button id="btnLink" title="Put a web link on the board (double-click it to open)">Add link</button>
+  <button id="btnCopyImg" title="Copy this page as an image to paste elsewhere">Copy page image</button>
   <button id="btnUndo">Undo</button>
   <button id="btnRedo">Redo</button>
   <button id="btnClear" class="warn">Clear page</button>
@@ -205,7 +211,8 @@ button{border-radius:10px}
    <option value="plain">Plain white</option><option value="graph">Graph</option>
    <option value="ruled">Ruled</option><option value="dotted">Dotted</option>
    <option value="axes">Coordinate axes</option><option value="dark">Dark board</option>
-   <option value="green">Green board</option>
+   <option value="green">Green board</option><option value="cream">Cream paper</option>
+   <option value="blueprint">Blueprint</option><option value="seyes">Seyes ruled</option>
   </select>
   <button id="btnBlackboard" title="Black board with white chalk, like OpenBoard — click again for white board">Black board</button>
   <h4>Zoom</h4>
@@ -237,6 +244,8 @@ button{border-radius:10px}
  <label class="toggle" title="Ignore palm/touch while writing with the pen"><input type="checkbox" id="penOnly"> Pen only</label>
  <label class="toggle" title="Faint writing guides for neat lines"><input type="checkbox" id="guides" checked> Guides</label>
  <label class="toggle" title="Snap shapes to the graph grid"><input type="checkbox" id="snap"> Snap</label>
+ <label class="toggle" title="Fill shapes with translucent colour"><input type="checkbox" id="fillShape"> Fill</label>
+ <select id="dashSel" title="Shape line style" style="font-size:12px"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
  <span id="zoomInfo">100%</span>
  <span id="status">Ready — natural pressure ink, works fully offline. Try Black board for chalk writing.</span>
 </div>
@@ -245,7 +254,8 @@ button{border-radius:10px}
  <div id="thumbGrid"></div>
  <div style="margin-top:15px;text-align:right"><button id="pagesClose">Close</button></div></div></div>
 <div class="modal" id="helpModal"><div class="sheet">
- <h2>Teaching Studio v3.4 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640. The ink follows your hand naturally with only light jitter removal. Use the <b>Ink</b> slider in the bottom bar: low (default 25%) is your exact handwriting, high is very smooth. <b>Black board</b> (left panel) gives white chalk on a dark board like OpenBoard; click it again for the white board. Turn on <b>Pen only</b> to reject palm touches. <b>Present</b> hides the tools for a clean Meet/Zoom share. Everything works offline; updates download in the background and apply on restart.</div>
+ <h2>Teaching Studio v3.5 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640. The ink follows your hand naturally with only light jitter removal. Use the <b>Ink</b> slider in the bottom bar: low (default 25%) is your exact handwriting, high is very smooth.
+OpenBoard-style tools: <b>Compass</b> (radius in cm), <b>Sticky note</b>, <b>Spotlight</b>, <b>Curtain</b> reveal, shape <b>Fill</b> + dashed/dotted lines, cream/blueprint/seyes backgrounds, paste images with Ctrl+V or drag them in, <b>Add link</b> (double-click to open), and <b>Copy page image</b>. <b>Black board</b> (left panel) gives white chalk on a dark board like OpenBoard; click it again for the white board. Turn on <b>Pen only</b> to reject palm touches. <b>Present</b> hides the tools for a clean Meet/Zoom share. Everything works offline; updates download in the background and apply on restart.</div>
  <div class="kbd">
  <div><b>P</b> Pen &nbsp; <b>E</b> Eraser &nbsp; <b>L</b> Laser</div><div><b>T</b> Text &nbsp; <b>V</b> Select / move</div>
  <div><b>Ctrl+Z / Ctrl+Y</b> Undo / redo</div><div><b>Ctrl+S</b> Save lesson</div>
@@ -275,9 +285,19 @@ function bgFill(c,bg,W,H){
   if(bg==="dark"){gr.addColorStop(0,"#18262f");gr.addColorStop(0.55,"#101b22");gr.addColorStop(1,"#0b141a")}
   else{gr.addColorStop(0,"#175c34");gr.addColorStop(1,"#0f4225")}
   c.fillStyle=gr}
+ else if(bg==="cream")c.fillStyle="#fdf6e3";
+ else if(bg==="blueprint")c.fillStyle="#14457a";
  else c.fillStyle="#ffffff";
  c.fillRect(0,0,W,H);
- const dark=(bg==="dark"||bg==="green");
+ const dark=(bg==="dark"||bg==="green"||bg==="blueprint");
+ if(bg==="blueprint"){c.strokeStyle="rgba(255,255,255,.16)";c.lineWidth=1;
+  for(let x=0;x<=W;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,H);c.stroke()}
+  for(let y=0;y<=H;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}}
+ if(bg==="seyes"){c.strokeStyle="rgba(90,140,200,.45)";c.lineWidth=1;
+  for(let y=48;y<H;y+=32){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
+  c.strokeStyle="rgba(90,140,200,.8)";
+  for(let y=48;y<H;y+=128){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
+  c.strokeStyle="rgba(220,80,80,.55)";c.beginPath();c.moveTo(110,0);c.lineTo(110,H);c.stroke()}
  if(bg==="graph"||bg==="axes"){c.strokeStyle=dark?"rgba(255,255,255,.18)":"rgba(30,90,140,.18)";c.lineWidth=1;
   for(let x=0;x<=W;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,H);c.stroke()}
   for(let y=0;y<=H;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}}
@@ -290,7 +310,7 @@ function bgFill(c,bg,W,H){
   c.font="16px Segoe UI";for(let i=-9;i<=9;i++){if(!i)continue;c.fillText(i,cx+i*80-6,cy+22);c.fillText(-i,cx+8,cy+i*80+5)}}
 }
 
-// ---- v3.4 ink engine: outline-filled strokes, gentle pressure, tapered ends ----
+// ---- v3.5 ink engine: outline-filled strokes, gentle pressure, tapered ends ----
 function inkBase(o){return o.size*(o.tool==="marker"?1.9:o.tool==="fine"?0.55:o.tool==="highlight"?3.1:o.tool==="chalk"?1.3:1)}
 function inkFactor(o,pr){
  if(!o.pressure)return 1;
@@ -365,7 +385,18 @@ function drawObj(c,o){
    if(o.tool==="chalk"){c.globalAlpha=0.16;inkPath(c,ol,1.24);c.fill();c.globalAlpha=0.94}
    else c.globalAlpha=o.tool==="highlight"?0.32:1;
    inkPath(c,ol,1);c.fill()}}
- else if(o.t==="shape"){c.lineWidth=o.size;const[x1,y1,x2,y2]=[o.x1,o.y1,o.x2,o.y2];c.beginPath();
+ else if(o.t==="note"){const w=o.w||300,h=o.h||190;
+  c.save();c.shadowColor="rgba(0,0,0,.25)";c.shadowBlur=14;c.shadowOffsetY=5;
+  c.fillStyle=o.color||"#fff3a6";c.beginPath();
+  if(c.roundRect)c.roundRect(o.x,o.y,w,h,10);else c.rect(o.x,o.y,w,h);c.fill();c.restore();
+  c.fillStyle="rgba(0,0,0,.10)";c.fillRect(o.x,o.y,w,26);
+  c.fillStyle="#263238";c.font="600 25px Segoe UI";
+  const words=String(o.text||"").split(/\s+/);let line="",ly=o.y+64;
+  for(const wd of words){if(c.measureText(line+" "+wd).width>w-28&&line){c.fillText(line,o.x+14,ly);ly+=32;line=wd;if(ly>o.y+h-12)break}else line=line?line+" "+wd:wd}
+  if(line&&ly<=o.y+h-8)c.fillText(line,o.x+14,ly)}
+ else if(o.t==="shape"){c.lineWidth=o.size;
+  c.setLineDash(o.dash==="dashed"?[16,11]:o.dash==="dotted"?[2,10]:[]);
+  const[x1,y1,x2,y2]=[o.x1,o.y1,o.x2,o.y2];c.beginPath();
   if(o.kind==="line") {c.moveTo(x1,y1);c.lineTo(x2,y2)}
   else if(o.kind==="arrow"){c.moveTo(x1,y1);c.lineTo(x2,y2);const a=Math.atan2(y2-y1,x2-x1);
    c.moveTo(x2,y2);c.lineTo(x2-26*Math.cos(a-0.45),y2-26*Math.sin(a-0.45));
@@ -376,6 +407,11 @@ function drawObj(c,o){
   else if(o.kind==="axes"){c.moveTo(x1,y2);c.lineTo(x2,y2);c.moveTo(x1,y2);c.lineTo(x1,y1);
    c.moveTo(x2,y2);c.lineTo(x2-18,y2-8);c.moveTo(x2,y2);c.lineTo(x2-18,y2+8);
    c.moveTo(x1,y1);c.lineTo(x1-8,y1+18);c.moveTo(x1,y1);c.lineTo(x1+8,y1+18)}
+  else if(o.kind==="compass"){const r=Math.hypot(x2-x1,y2-y1);
+   c.beginPath();c.arc(x1,y1,r,0,7);if(o.fill){c.save();c.globalAlpha=.18;c.fill();c.restore()}c.stroke();
+   c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+   c.beginPath();c.arc(x1,y1,5,0,7);c.fill();
+   c.font="600 21px Segoe UI";c.fillText("r = "+(r/40).toFixed(1)+" cm",x1+12,y1-12);return}
   else if(o.kind==="ruler"){const len=Math.hypot(x2-x1,y2-y1),ang=Math.atan2(y2-y1,x2-x1);
    c.save();c.translate(x1,y1);c.rotate(ang);c.strokeRect(0,-26,len,52);
    c.font="600 17px Segoe UI";const cm=Math.max(1,Math.round(len/40));
@@ -395,6 +431,7 @@ function drawObj(c,o){
    c.font="600 20px Segoe UI";const n=10,step=(x2-x1)/(n*2);
    for(let i=-n;i<=n;i++){const px=(x1+x2)/2+i*step;c.beginPath();c.moveTo(px,y1-11);c.lineTo(px,y1+11);c.stroke();
     c.fillText(i,px-7,y1+38)}return}
+  if(o.fill&&["rect","circle","triangle"].includes(o.kind)){c.save();c.globalAlpha=.18;c.fill();c.restore()}
   c.stroke()}
  else if(o.t==="text"){c.font="600 "+o.size+"px Segoe UI";String(o.text).split("\n").forEach((ln,i)=>c.fillText(ln,o.x,o.y+i*o.size*1.35))}
  else if(o.t==="image"&&o.img)c.drawImage(o.img,o.x,o.y,o.w,o.h);
@@ -403,20 +440,30 @@ function drawObj(c,o){
 function draw(){
  const r=$("boardWrap").getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);
  ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.s,view.s);
- const _bgc=pages[page].bg==="dark"?"#0e1a21":pages[page].bg==="green"?"#11452a":"#ffffff";
+ const _bgc=pages[page].bg==="dark"?"#0e1a21":pages[page].bg==="green"?"#11452a":pages[page].bg==="blueprint"?"#14457a":pages[page].bg==="cream"?"#fdf6e3":"#ffffff";
  $("boardWrap").style.background=_bgc;ctx.fillStyle=_bgc;ctx.fillRect(-view.x/view.s,-view.y/view.s,r.width/view.s,r.height/view.s);
  bgFill(ctx,pages[page].bg,WORLD.w,WORLD.h);
- if(["plain","dark","green"].includes(pages[page].bg)&&$("guides")&&$("guides").checked){
-  const dk=pages[page].bg!=="plain";
+ if(["plain","dark","green","cream","blueprint"].includes(pages[page].bg)&&$("guides")&&$("guides").checked){
+  const dk=!["plain","cream"].includes(pages[page].bg);
   ctx.save();ctx.strokeStyle=dk?"rgba(255,255,255,.08)":"rgba(30,90,140,.07)";ctx.lineWidth=1.4;
   for(let y=96;y<WORLD.h-40;y+=64){ctx.beginPath();ctx.moveTo(56,y);ctx.lineTo(WORLD.w-56,y);ctx.stroke()}
   ctx.strokeStyle=dk?"rgba(255,140,140,.14)":"rgba(211,47,47,.10)";ctx.beginPath();ctx.moveTo(96,40);ctx.lineTo(96,WORLD.h-40);ctx.stroke();ctx.restore()}
- ctx.save();ctx.fillStyle=(pages[page].bg==="dark"||pages[page].bg==="green")?"rgba(255,255,255,.35)":"rgba(15,34,51,.32)";
+ ctx.save();ctx.fillStyle=["dark","green","blueprint"].includes(pages[page].bg)?"rgba(255,255,255,.35)":"rgba(15,34,51,.32)";
  ctx.font="600 19px Segoe UI";ctx.textAlign="right";
  ctx.fillText("Next-Gen Scholars Academy",WORLD.w-30,WORLD.h-24);ctx.restore();
  ctx.beginPath();ctx.rect(0,0,WORLD.w,WORLD.h);ctx.clip();
  pages[page].objects.forEach(o=>drawObj(ctx,o));
  if(drawing)drawObj(ctx,drawing);
+ if(curtainX!==null&&curtainX<WORLD.w){ctx.save();ctx.fillStyle="#10222f";
+  ctx.fillRect(curtainX,0,WORLD.w-curtainX,WORLD.h);
+  ctx.fillStyle="#00c2a8";ctx.fillRect(curtainX-3,0,6,WORLD.h);
+  ctx.fillStyle="#ffffff";ctx.font="700 24px Segoe UI";ctx.textAlign="center";
+  ctx.fillText("Drag to reveal",(curtainX+WORLD.w)/2,WORLD.h/2);ctx.restore()}
+ if(tool==="spotlight"&&spotPos){ctx.save();ctx.beginPath();
+  ctx.rect(0,0,WORLD.w,WORLD.h);ctx.arc(spotPos[0],spotPos[1],230,0,7,true);
+  ctx.fillStyle="rgba(4,12,18,.78)";ctx.fill("evenodd");
+  ctx.beginPath();ctx.arc(spotPos[0],spotPos[1],230,0,7);
+  ctx.strokeStyle="rgba(255,235,150,.9)";ctx.lineWidth=3;ctx.stroke();ctx.restore()}
  if(typeof selected!=="undefined"&&selected&&pages[page].objects.includes(selected)){
   const b=objBox(selected);ctx.save();ctx.strokeStyle="#00c2a8";ctx.lineWidth=2.5/view.s;
   ctx.setLineDash([9/view.s,7/view.s]);ctx.strokeRect(b[0]-12,b[1]-12,b[2]-b[0]+24,b[3]-b[1]+24);ctx.restore()}
@@ -431,6 +478,7 @@ function objBox(o){
  if(o.t==="shape")return[Math.min(o.x1,o.x2),Math.min(o.y1,o.y2),Math.max(o.x1,o.x2),Math.max(o.y1,o.y2)];
  if(o.t==="text"){const lines=String(o.text).split("\n");return[o.x,o.y-o.size,o.x+Math.max(...lines.map(l=>l.length))*o.size*0.58,o.y+(lines.length-1)*o.size*1.35]}
  if(o.t==="image")return[o.x,o.y,o.x+o.w,o.y+o.h];
+ if(o.t==="note")return[o.x,o.y,o.x+(o.w||300),o.y+(o.h||190)];
  return[0,0,0,0]}
 function eraseAt(x,y){const p=pages[page],rad=14+size*2.2;let changed=false;
  p.objects=p.objects.filter(o=>{
@@ -438,12 +486,12 @@ function eraseAt(x,y){const p=pages[page],rad=14+size*2.2;let changed=false;
   if(o.t==="stroke")hit=o.pts.some(pt=>Math.hypot(pt[0]-x,pt[1]-y)<rad);
   else{const b=objBox(o);hit=x>b[0]-8&&x<b[2]+8&&y>b[1]-8&&y<b[3]+8}
   if(hit)changed=true;return!hit});return changed}
-let activePen=false,selected=null,selDrag=null;
+let activePen=false,selected=null,selDrag=null,spotPos=null,curtainX=null;
 cv.addEventListener("pointerdown",e=>{
  if(e.pointerType==="pen")activePen=true;
  if(e.pointerType==="touch"&&($("penOnly").checked||activePen))return;
  cv.setPointerCapture(e.pointerId);let[x,y]=toWorld(e);
- if($("snap").checked&&["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline"].includes(tool)){
+ if($("snap").checked&&["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline","compass"].includes(tool)){
   x=Math.round(x/40)*40;y=Math.round(y/40)*40}
  if(tool==="select"){selected=null;
   for(let i=pages[page].objects.length-1;i>=0;i--){const b=objBox(pages[page].objects[i]);
@@ -453,9 +501,13 @@ cv.addEventListener("pointerdown",e=>{
  if(tool==="laser")return;
  if(tool==="pan"||e.button===1){panning={cx:e.clientX,cy:e.clientY,vx:view.x,vy:view.y};return}
  if(tool==="text"){editTextAt(x,y,null,e);return}
+ if(tool==="note"){snapshot();const note={t:"note",x,y,w:300,h:190,text:"",color:"#fff3a6"};
+  pages[page].objects.push(note);draw();editTextAt(x,y,note,e);return}
+ if(tool==="spotlight"){spotPos=[x,y];draw();return}
+ if(tool==="curtain"){curtainX=Math.max(0,Math.min(WORLD.w,x));drawing={t:"curtain"};draw();return}
  snapshot();
  if(tool==="eraser"){drawing={t:"erase"};if(eraseAt(x,y))draw();return}
- if(["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline"].includes(tool)){drawing={t:"shape",kind:tool,x1:x,y1:y,x2:x,y2:y,color,size};return}
+ if(["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline","compass"].includes(tool)){drawing={t:"shape",kind:tool,x1:x,y1:y,x2:x,y2:y,color,size,fill:$("fillShape").checked,dash:$("dashSel").value};return}
  const p0=pressureOf(e);
  drawing={t:"stroke",tool,color,size,pressure:e.pointerType==="pen",pts:[[x,y,p0,e.timeStamp||0]]};
  drawing._f={x,y,dx:0,dy:0,p:p0,t:e.timeStamp||performance.now()};draw();
@@ -463,6 +515,8 @@ cv.addEventListener("pointerdown",e=>{
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect();
  if(tool==="laser"){$("laser").style.display="block";$("laser").style.left=(e.clientX-r.left)+"px";$("laser").style.top=(e.clientY-r.top)+"px";return}
+ if(tool==="spotlight"){spotPos=toWorld(e);scheduleDraw();return}
+ if(drawing&&drawing.t==="curtain"){curtainX=Math.max(0,Math.min(WORLD.w,toWorld(e)[0]));scheduleDraw();return}
  if(panning){view.x=panning.vx+(e.clientX-panning.cx);view.y=panning.vy+(e.clientY-panning.cy);scheduleDraw();return}
  if(selDrag&&selected){let[x,y]=toWorld(e);const dx=x-selDrag.x,dy=y-selDrag.y;selDrag={x,y};
   moveObj(selected,dx,dy);scheduleDraw();return}
@@ -481,7 +535,7 @@ cv.addEventListener("pointermove",e=>{
   f.dx+=( (rx-f.x)/dt - f.dx)*ad;
   f.dy+=( (ry-f.y)/dt - f.dy)*ad;
   const speed=Math.hypot(f.dx,f.dy);
-  const cutoff=(2+(100-inkSmooth)*0.09)+(0.012+(100-inkSmooth)*0.00045)*speed; // v3.4 natural: far less smoothing (was 1.8+0.014*speed)
+  const cutoff=(2+(100-inkSmooth)*0.09)+(0.012+(100-inkSmooth)*0.00045)*speed; // v3.5 natural: far less smoothing (was 1.8+0.014*speed)
   const a=euroAlpha(cutoff,dt);
   f.x+=(rx-f.x)*a; f.y+=(ry-f.y)*a;
   const rp=pressureOf(ev);
@@ -513,7 +567,7 @@ function endDraw(){activePen=false;
  if(selDrag){selDrag=null;queueSave();draw();return}
  if(panning){panning=null;return}
  if(drawing&&drawing.t==="stroke"){delete drawing._f;delete drawing._pred;delete drawing._ol}
- if(drawing&&drawing.t!=="erase")pages[page].objects.push(drawing);
+ if(drawing&&drawing.t!=="erase"&&drawing.t!=="curtain")pages[page].objects.push(drawing);
  if(drawing)queueSave();drawing=null;draw()}
 cv.addEventListener("pointerup",endDraw);cv.addEventListener("pointercancel",endDraw);
 cv.addEventListener("pointerleave",()=>{$("laser").style.display="none";$("penRing").style.display="none"});
@@ -529,7 +583,8 @@ function zoom(f,e){const r=cv.getBoundingClientRect(),mx=e?e.clientX-r.left:r.wi
  view.x=mx-(mx-view.x)*f;view.y=my-(my-view.y)*f;view.s*=f;draw()}
 // ---- toolbar / colours / pages ----
 document.querySelectorAll("#tools [data-tool]").forEach(b=>b.onclick=()=>{
- tool=b.dataset.tool;document.querySelectorAll("#tools [data-tool]").forEach(x=>x.classList.toggle("on",x===b));
+ tool=b.dataset.tool;if(tool!=="spotlight")spotPos=null;if(tool!=="curtain")curtainX=null;
+ document.querySelectorAll("#tools [data-tool]").forEach(x=>x.classList.toggle("on",x===b));draw();
  cv.style.cursor=tool==="pan"?"grab":["pen","fine","chalk","marker","highlight","eraser","laser"].includes(tool)?"none":"crosshair";
  if(tool==="chalk"&&(pages[page].bg==="dark"||pages[page].bg==="green")&&color==="#0f2233")setColor("#ffffff");
  status("Tool: "+b.textContent)});
@@ -569,13 +624,33 @@ $("fileImg").onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new Fi
  rd.onload=()=>{const img=new Image();img.onload=()=>{snapshot();const w=Math.min(900,img.width),h=w*img.height/img.width;
   pages[page].objects.push({t:"image",src:rd.result,img,x:120,y:110,w,h});draw();queueSave()};img.src=rd.result};
  rd.readAsDataURL(f);e.target.value=""};
+function addImageDataUrl(src){const img=new Image();img.onload=()=>{snapshot();
+ const w=Math.min(900,img.width),h=w*img.height/img.width;
+ pages[page].objects.push({t:"image",src,img,x:120,y:110,w,h});draw();queueSave();
+ status("Image added to board")};img.src=src}
+addEventListener("paste",e=>{const items=(e.clipboardData||{}).items||[];
+ for(const it of items){if(it.type&&it.type.startsWith("image/")){const f=it.getAsFile();
+  if(f){const rd=new FileReader();rd.onload=()=>addImageDataUrl(rd.result);rd.readAsDataURL(f);
+   status("Pasting image…")}break}}});
+cv.addEventListener("dragover",e=>e.preventDefault());
+cv.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];
+ if(f&&f.type.startsWith("image/")){const rd=new FileReader();
+  rd.onload=()=>addImageDataUrl(rd.result);rd.readAsDataURL(f)}});
+$("btnLink").onclick=()=>{const u=prompt("Paste the web link to put on the board:","https://");
+ if(u&&/^https?:\/\//i.test(u.trim())){insertText(u.trim(),30);
+  status("Link on board — double-click it to open")}else if(u)status("That does not look like a web link")};
+$("btnCopyImg").onclick=()=>{renderPage(page,1).toBlob(async b=>{
+ try{await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);
+  status("Page image copied — paste it anywhere with Ctrl+V")}
+ catch(err){download("teaching-studio-page"+(page+1)+".png",b);
+  status("Copy not allowed here, so the page image was downloaded instead")}},"image/png")};
 function insertText(text,sz){snapshot();pages[page].objects.push({t:"text",x:90,y:130+ (pages[page].objects.length%5)*54,text,color:pages[page].bg==="dark"||pages[page].bg==="green"?"#ffffff":color,size:sz||34});draw();queueSave();status("Inserted on board")}
 $("btnPresent").onclick=()=>{document.body.classList.toggle("present");
  if(document.body.classList.contains("present"))document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
  else document.exitFullscreen&&document.exitFullscreen();setTimeout(()=>{resize();fit()},80)};
 $("btnNew").onclick=()=>{if(confirm("Start a new lesson? Unsaved work stays in autosave until you write.")){
  pages=[{bg:"plain",objects:[]}];page=0;undoStack=[];redoStack=[];$("lessonTitle").value="Untitled lesson";fit();queueSave()}};
-function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.4",title:$("lessonTitle").value,
+function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.5",title:$("lessonTitle").value,
  student:$("student").value,subject:$("subject").value,pages:pages.map(p=>({bg:p.bg,objects:p.objects.map(o=>{const c={...o};delete c.img;Object.keys(c).forEach(k=>{if(k[0]==="_")delete c[k]});return c})}))},null,1)}
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $("btnSave").onclick=()=>{download(($("lessonTitle").value||"lesson").replace(/[^\w\- ]/g,"")+".tstudio.json",
@@ -841,7 +916,7 @@ resize();fit();timerShow();
 
 
 
-// ---- v3.4: text editor, pages overview, classroom tools, help ----
+// ---- v3.5: text editor, pages overview, classroom tools, help ----
 function editTextAt(x,y,existing,evt){
  const old=$("textEdit");if(old)old.remove();
  const ta=document.createElement("textarea");ta.id="textEdit";
@@ -853,7 +928,7 @@ function editTextAt(x,y,existing,evt){
  $("boardWrap").appendChild(ta);ta.focus();
  let done=false;
  const commit=()=>{if(done)return;done=true;const t=ta.value.trim();ta.remove();
-  if(!t)return;snapshot();
+  if(!t&&!(existing&&existing.t==="note"))return;snapshot();
   if(existing)existing.text=t;
   else pages[page].objects.push({t:"text",x,y:y+Math.max(22,size*7)*0.9,text:t,color,size:Math.max(22,size*7)});
   draw();queueSave()};
@@ -865,8 +940,12 @@ function editTextAt(x,y,existing,evt){
 cv.addEventListener("dblclick",e=>{
  const[x,y]=toWorld(e);
  for(let i=pages[page].objects.length-1;i>=0;i--){const o=pages[page].objects[i];
+  if(o.t==="note"){const b=objBox(o);
+   if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3]){editTextAt(o.x,o.y,o,e);return}}
   if(o.t==="text"){const b=objBox(o);
-   if(x>b[0]-10&&x<b[2]+10&&y>b[1]-10&&y<b[3]+10){editTextAt(o.x,o.y-o.size,o,e);return}}}
+   if(x>b[0]-10&&x<b[2]+10&&y>b[1]-10&&y<b[3]+10){
+    if(/^https?:\/\//i.test(o.text.trim())){window.open(o.text.trim(),"_blank");return}
+    editTextAt(o.x,o.y-o.size,o,e);return}}}
 });
 $("btnPages").onclick=()=>{renderThumbs();$("pagesModal").classList.add("open")};
 $("pagesClose").onclick=()=>$("pagesModal").classList.remove("open");
@@ -995,7 +1074,7 @@ $("btnRecord").onclick=async()=>{
 };
 
 // ---- Auto-update: checks GitHub on open, downloads newer version, applies on reload ----
-const TS_VERSION="3.4";
+const TS_VERSION="3.5";
 const TS_FEED="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/version.json";
 function tsCmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
  for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
