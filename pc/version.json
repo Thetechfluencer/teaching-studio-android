@@ -1,6 +1,6 @@
 {
-  "version": "3.3",
+  "version": "3.4",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "d6ec6ebed03a6abb66f4aeafbdce9b96014ef32eb8c9593c9235189ea6027382",
-  "notes": "v3.3 Perfect writing + Black board: new ink engine draws each stroke as one smooth filled outline (no scalloped edges), adaptive 1-euro jitter filtering (strong when slow, low lag when fast), gentle pressure curve so strokes never blob, tapered stroke ends, predicted pen points, cached stroke outlines and frame-synced drawing. Black board button gives white chalk on a dark board like OpenBoard; chalk tool with soft edge. Wider page, slimmer bars, bigger writing area. Saved lessons render smoother too. Auto-update without reinstalling."
+  "sha256": "075376c9bfba08d2ebf5d9a5bc2a034528a4de1917656e431206fd866af825f0",
+  "notes": "v3.4 Natural ink: Praise said v3.3 was too smooth, so smoothing is greatly reduced - pen follows your exact handwriting with only light jitter removal, pressure responds faster, less taper and prediction so letters keep natural shape. New Ink slider in bottom bar (0-100%, default 25% natural, saved). Installer now creates Desktop icon + Start Menu shortcut with uninstaller, no admin needed. Auto-update without reinstalling."
 }
