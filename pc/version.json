@@ -1,6 +1,6 @@
 {
-  "version": "3.7",
+  "version": "3.8",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "0032d0c36c0eb7030ea1482b9896cf217a894f6d2e736f4a40db00f33406e8fa",
-  "notes": "v3.7 recursive-board glitch fixed: compass/number-line no longer leak canvas state, every redraw resets transform - board can never shrink into itself. Reopen with internet to update."
+  "sha256": "72be9f6758dda01760a49a7d7d47d3c1e62bd06bcf68e1c5e43609bca2c819fa",
+  "notes": "v3.8 malfunction-proof board: every object isolated so nothing can break or shrink the board, damaged autosave objects cleaned on load, zoom clamped, and updates now apply automatically by themselves - no restart question. Just open Teaching Studio with internet."
 }

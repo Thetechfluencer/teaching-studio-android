@@ -16,7 +16,7 @@
 #include <atomic>
 #include "WebView2.h"
 
-static const wchar_t* APP_VERSION = L"3.7";
+static const wchar_t* APP_VERSION = L"3.8";
 static const wchar_t* EXE_FEED =
     L"https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/exe-version.json";
 #define WM_UPDATE_READY (WM_APP + 1)
@@ -115,7 +115,7 @@ static std::string HttpGet(const std::wstring& url) {
     uc.lpszHostName = host; uc.dwHostNameLength = 256;
     uc.lpszUrlPath = path; uc.dwUrlPathLength = 2048;
     if (!WinHttpCrackUrl(url.c_str(), 0, 0, &uc)) return out;
-    HINTERNET ses = WinHttpOpen(L"TeachingStudio/3.7", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    HINTERNET ses = WinHttpOpen(L"TeachingStudio/3.8", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                 WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!ses) return out;
     WinHttpSetTimeouts(ses, 8000, 8000, 15000, 30000);
@@ -169,9 +169,7 @@ static DWORD WINAPI UpdateThread(LPVOID) {
     std::wstring exeUrl = Widen(JsonStr(feed, "exeUrl"));
     std::string sha = JsonStr(feed, "sha256");
     if (ver.empty() || exeUrl.empty() || CmpVer(ver, APP_VERSION) <= 0) return 0;
-    // respect a previous "not now" for this exact version
-    std::wstring declinedFile = g_baseDir + L"\\declined-update.txt";
-    if (ReadFileStr(declinedFile) == std::string(ver.begin(), ver.end())) return 0;
+    // v3.8: never permanently decline - re-offer on every launch until updated
     std::string body = HttpGet(exeUrl);
     if (exeUrl.size() > 4 && exeUrl.compare(exeUrl.size() - 4, 4, L".b64") == 0) {
         // update payloads are published base64-encoded in the repo
@@ -278,7 +276,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     if (GetFileAttributesW(indexFile.c_str()) == INVALID_FILE_ATTRIBUTES ||
         CmpVer(APP_VERSION, curVerW) > 0) {
         if (ExtractResource(IDR_HTML, indexFile, false)) {
-            std::string v = "3.7";
+            std::string v = "3.8";
             WriteFileBytes(verFile, v.data(), v.size());
         }
     }
