@@ -1,6 +1,6 @@
 {
-  "version": "3.5",
+  "version": "3.6",
   "exeUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.exe.b64",
-  "sha256": "e11f4db86efc77a1b2bc1e29029542dee6a6648d6d62029be3dd1104b2ce53da",
-  "notes": "Teaching Studio v3.5 - OpenBoard-style features, natural ink, installer with Desktop + Start Menu shortcuts"
+  "sha256": "31f45100487d0f6c896c89481edd9f0ecc0c1bea92bd524956c21108e68cdf38",
+  "notes": "Teaching Studio v3.6 - writing pad fixed"
 }

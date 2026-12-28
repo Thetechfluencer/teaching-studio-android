@@ -1,6 +1,6 @@
 {
-  "version": "3.5",
+  "version": "3.6",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "9c6e97c46cb8787a15192b2583df16992139a4497f540f1b01617f5007c4083e",
-  "notes": "v3.5 OpenBoard-style features: compass with radius in cm, sticky notes, Spotlight, Curtain reveal, shape Fill + dashed/dotted lines, cream/blueprint/seyes backgrounds, paste (Ctrl+V) and drag-drop images, Add link (double-click to open), Copy page image. Natural ink stays (Ink slider default 25%). Installer creates Desktop icon + Start Menu shortcut, no admin. Auto-update without reinstalling."
+  "sha256": "5e091988662ce78c0696009510468276cb7ea0065120a5993875a77d513c216e",
+  "notes": "v3.6 writing-pad fix: one pointer owns the board - palm cannot hijack pen strokes, pen pre-empts touch, hover never draws, right-click/barrel never leave stray ink (barrel = temporary eraser), lost pen-up ends stroke cleanly, glitch jumps rejected. Natural ink kept."
 }
