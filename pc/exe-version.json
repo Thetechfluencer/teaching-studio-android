@@ -1,6 +1,6 @@
 {
-  "version": "3.6",
+  "version": "3.7",
   "exeUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.exe.b64",
-  "sha256": "31f45100487d0f6c896c89481edd9f0ecc0c1bea92bd524956c21108e68cdf38",
-  "notes": "Teaching Studio v3.6 - writing pad fixed"
+  "sha256": "dd59a7e5f8f44009165f3513d82931f0623c870e6c83b369860414ac35714918",
+  "notes": "Teaching Studio v3.7 - recursive board glitch fixed"
 }

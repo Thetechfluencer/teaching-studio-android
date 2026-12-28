@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teaching Studio v3.6 — Next-Gen Scholars Academy</title>
+<title>Teaching Studio v3.7 — Next-Gen Scholars Academy</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
 :root{--bg:#0f2233;--panel:#16324a;--panel2:#1d4060;--ink:#fff;--mut:#b9d2e4;--acc:#00b8a9;--acc2:#ffb020;--red:#ff5252}
@@ -43,7 +43,7 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 .present #tools,.present #side,.present #bottom{display:none}
 @media(max-width:900px){#side{width:240px}#tools{width:76px}}
 
-/* ===== v3.6 world-class layout ===== */
+/* ===== v3.7 world-class layout ===== */
 :root{--bg:#0b1c2c;--panel:#102a40;--panel2:#173a56;--line:#24506f;--acc:#00c2a8;--acc2:#ffb020}
 body{font-size:14px}
 button{border-color:var(--line);border-radius:9px;padding:7px 11px;transition:filter .12s,background .12s}
@@ -92,7 +92,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .present #top{opacity:.14}.present #top:hover{opacity:1}
 @media(max-width:1100px){#tools{width:112px}#side{width:285px}#student{display:none}}
 
-/* v3.6 layout fit fixes */
+/* v3.7 layout fit fixes */
 #top{flex-wrap:wrap;overflow:visible}
 #top button{padding:6px 8px;font-size:12.5px}
 #logo{font-size:16px}
@@ -110,7 +110,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:1450px){#bottom{gap:5px}.sw{width:23px;height:23px}input[type=range]{width:76px}#status{font-size:11px}#bottom button{padding:6px 7px;font-size:12px}}
 #tabs{flex-wrap:nowrap}#tabs button{font-size:11.5px;padding:8px 1px}
 
-/* ===== v3.6 presentable writing area ===== */
+/* ===== v3.7 presentable writing area ===== */
 :root{--bg:#0a1a29;--panel:#0e2639;--panel2:#16344c;--line:#214a67;--acc:#00c2a8;--acc2:#ffb020}
 #top{padding:6px 12px;gap:7px;background:linear-gradient(180deg,#12304a,#0e2639)}
 #bottom{padding:6px 12px;background:linear-gradient(0deg,#12304a,#0e2639)}
@@ -129,7 +129,7 @@ button{border-radius:10px}
 #status{opacity:.85}
 @media(max-width:1100px){#tools{width:104px}}
 
-/* ===== v3.6 perfect ink + black board ===== */
+/* ===== v3.7 perfect ink + black board ===== */
 #top{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 #top>*{flex:0 0 auto}
 #bottom{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
@@ -141,9 +141,9 @@ button{border-radius:10px}
 @media(max-width:1280px){#recQuality{display:none}}
 </style></head>
 <script>
-/* Teaching Studio PC auto-update bootstrap v3.6 */
+/* Teaching Studio PC auto-update bootstrap v3.7 */
 (function(){try{
- var BUNDLED="3.6";
+ var BUNDLED="3.7";
  function cmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
   for(var i=0;i<Math.max(a.length,b.length);i++){var d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
  window.__tsCmp=cmp; window.__tsBundled=BUNDLED;
@@ -155,7 +155,7 @@ button{border-radius:10px}
 </script>
 <body>
 <div id="top">
- <div id="logo">Teaching <span>Studio</span> <small>v3.6</small></div>
+ <div id="logo">Teaching <span>Studio</span> <small>v3.7</small></div>
  <input type="text" id="lessonTitle" value="Untitled lesson" size="18" title="Lesson title">
  <input type="text" id="student" placeholder="Student name" size="13">
  <select id="subject"><option value="Mathematics">Maths</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
@@ -254,7 +254,7 @@ button{border-radius:10px}
  <div id="thumbGrid"></div>
  <div style="margin-top:15px;text-align:right"><button id="pagesClose">Close</button></div></div></div>
 <div class="modal" id="helpModal"><div class="sheet">
- <h2>Teaching Studio v3.6 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640. The ink follows your hand naturally with only light jitter removal. Use the <b>Ink</b> slider in the bottom bar: low (default 25%) is your exact handwriting, high is very smooth.
+ <h2>Teaching Studio v3.7 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640. The ink follows your hand naturally with only light jitter removal. Use the <b>Ink</b> slider in the bottom bar: low (default 25%) is your exact handwriting, high is very smooth.
 OpenBoard-style tools: <b>Compass</b> (radius in cm), <b>Sticky note</b>, <b>Spotlight</b>, <b>Curtain</b> reveal, shape <b>Fill</b> + dashed/dotted lines, cream/blueprint/seyes backgrounds, paste images with Ctrl+V or drag them in, <b>Add link</b> (double-click to open), and <b>Copy page image</b>. <b>Black board</b> (left panel) gives white chalk on a dark board like OpenBoard; click it again for the white board. Turn on <b>Pen only</b> to reject palm touches. <b>Present</b> hides the tools for a clean Meet/Zoom share. Everything works offline; updates download in the background and apply on restart.</div>
  <div class="kbd">
  <div><b>P</b> Pen &nbsp; <b>E</b> Eraser &nbsp; <b>L</b> Laser</div><div><b>T</b> Text &nbsp; <b>V</b> Select / move</div>
@@ -310,7 +310,7 @@ function bgFill(c,bg,W,H){
   c.font="16px Segoe UI";for(let i=-9;i<=9;i++){if(!i)continue;c.fillText(i,cx+i*80-6,cy+22);c.fillText(-i,cx+8,cy+i*80+5)}}
 }
 
-// ---- v3.6 ink engine: outline-filled strokes, gentle pressure, tapered ends ----
+// ---- v3.7 ink engine: outline-filled strokes, gentle pressure, tapered ends ----
 function inkBase(o){return o.size*(o.tool==="marker"?1.9:o.tool==="fine"?0.55:o.tool==="highlight"?3.1:o.tool==="chalk"?1.3:1)}
 function inkFactor(o,pr){
  if(!o.pressure)return 1;
@@ -411,7 +411,7 @@ function drawObj(c,o){
    c.beginPath();c.arc(x1,y1,r,0,7);if(o.fill){c.save();c.globalAlpha=.18;c.fill();c.restore()}c.stroke();
    c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
    c.beginPath();c.arc(x1,y1,5,0,7);c.fill();
-   c.font="600 21px Segoe UI";c.fillText("r = "+(r/40).toFixed(1)+" cm",x1+12,y1-12);return}
+   c.font="600 21px Segoe UI";c.fillText("r = "+(r/40).toFixed(1)+" cm",x1+12,y1-12);c.restore();return}
   else if(o.kind==="ruler"){const len=Math.hypot(x2-x1,y2-y1),ang=Math.atan2(y2-y1,x2-x1);
    c.save();c.translate(x1,y1);c.rotate(ang);c.strokeRect(0,-26,len,52);
    c.font="600 17px Segoe UI";const cm=Math.max(1,Math.round(len/40));
@@ -430,7 +430,7 @@ function drawObj(c,o){
    c.moveTo(x1,y1);c.lineTo(x1+20,y1-9);c.moveTo(x1,y1);c.lineTo(x1+20,y1+9);c.stroke();
    c.font="600 20px Segoe UI";const n=10,step=(x2-x1)/(n*2);
    for(let i=-n;i<=n;i++){const px=(x1+x2)/2+i*step;c.beginPath();c.moveTo(px,y1-11);c.lineTo(px,y1+11);c.stroke();
-    c.fillText(i,px-7,y1+38)}return}
+    c.fillText(i,px-7,y1+38)}c.restore();return}
   if(o.fill&&["rect","circle","triangle"].includes(o.kind)){c.save();c.globalAlpha=.18;c.fill();c.restore()}
   c.stroke()}
  else if(o.t==="text"){c.font="600 "+o.size+"px Segoe UI";String(o.text).split("\n").forEach((ln,i)=>c.fillText(ln,o.x,o.y+i*o.size*1.35))}
@@ -438,7 +438,7 @@ function drawObj(c,o){
  c.restore();
 }
 function draw(){
- const r=$("boardWrap").getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);
+ const r=$("boardWrap").getBoundingClientRect(),_dpr=devicePixelRatio||1;ctx.setTransform(_dpr,0,0,_dpr,0,0);ctx.globalAlpha=1;ctx.setLineDash([]);ctx.clearRect(0,0,r.width,r.height);
  ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.s,view.s);
  const _bgc=pages[page].bg==="dark"?"#0e1a21":pages[page].bg==="green"?"#11452a":pages[page].bg==="blueprint"?"#14457a":pages[page].bg==="cream"?"#fdf6e3":"#ffffff";
  $("boardWrap").style.background=_bgc;ctx.fillStyle=_bgc;ctx.fillRect(-view.x/view.s,-view.y/view.s,r.width/view.s,r.height/view.s);
@@ -487,7 +487,7 @@ function eraseAt(x,y){const p=pages[page],rad=14+size*2.2;let changed=false;
   else{const b=objBox(o);hit=x>b[0]-8&&x<b[2]+8&&y>b[1]-8&&y<b[3]+8}
   if(hit)changed=true;return!hit});return changed}
 let activePen=false,selected=null,selDrag=null,spotPos=null,curtainX=null;
-// ---- v3.6 writing-pad fix: ONE active pointer owns the board ----
+// ---- v3.7 writing-pad fix: ONE active pointer owns the board ----
 // Before: any second pointer (palm touch, barrel button, right-click, hover
 // after a lost pointerup) could hijack/overwrite the live stroke, and a
 // stuck stroke kept drawing while the pen merely hovered. Now: pen pre-empts
@@ -694,7 +694,7 @@ $("btnPresent").onclick=()=>{document.body.classList.toggle("present");
  else document.exitFullscreen&&document.exitFullscreen();setTimeout(()=>{resize();fit()},80)};
 $("btnNew").onclick=()=>{if(confirm("Start a new lesson? Unsaved work stays in autosave until you write.")){
  pages=[{bg:"plain",objects:[]}];page=0;undoStack=[];redoStack=[];$("lessonTitle").value="Untitled lesson";fit();queueSave()}};
-function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.6",title:$("lessonTitle").value,
+function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.7",title:$("lessonTitle").value,
  student:$("student").value,subject:$("subject").value,pages:pages.map(p=>({bg:p.bg,objects:p.objects.map(o=>{const c={...o};delete c.img;Object.keys(c).forEach(k=>{if(k[0]==="_")delete c[k]});return c})}))},null,1)}
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $("btnSave").onclick=()=>{download(($("lessonTitle").value||"lesson").replace(/[^\w\- ]/g,"")+".tstudio.json",
@@ -960,7 +960,7 @@ resize();fit();timerShow();
 
 
 
-// ---- v3.6: text editor, pages overview, classroom tools, help ----
+// ---- v3.7: text editor, pages overview, classroom tools, help ----
 function editTextAt(x,y,existing,evt){
  const old=$("textEdit");if(old)old.remove();
  const ta=document.createElement("textarea");ta.id="textEdit";
@@ -1118,7 +1118,7 @@ $("btnRecord").onclick=async()=>{
 };
 
 // ---- Auto-update: checks GitHub on open, downloads newer version, applies on reload ----
-const TS_VERSION="3.6";
+const TS_VERSION="3.7";
 const TS_FEED="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/version.json";
 function tsCmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
  for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}

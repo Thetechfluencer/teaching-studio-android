@@ -1,6 +1,6 @@
 {
-  "version": "3.6",
+  "version": "3.7",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "5e091988662ce78c0696009510468276cb7ea0065120a5993875a77d513c216e",
-  "notes": "v3.6 writing-pad fix: one pointer owns the board - palm cannot hijack pen strokes, pen pre-empts touch, hover never draws, right-click/barrel never leave stray ink (barrel = temporary eraser), lost pen-up ends stroke cleanly, glitch jumps rejected. Natural ink kept."
+  "sha256": "0032d0c36c0eb7030ea1482b9896cf217a894f6d2e736f4a40db00f33406e8fa",
+  "notes": "v3.7 recursive-board glitch fixed: compass/number-line no longer leak canvas state, every redraw resets transform - board can never shrink into itself. Reopen with internet to update."
 }
