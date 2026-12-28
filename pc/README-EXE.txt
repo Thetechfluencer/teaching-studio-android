@@ -1,4 +1,4 @@
-TEACHING STUDIO v3.0 — STANDALONE WINDOWS APP
+TEACHING STUDIO v3.1 — STANDALONE WINDOWS APP
 Next-Gen Scholars Academy
 
 This is a real standalone application. It is NOT a Chrome/Edge page and
@@ -49,3 +49,10 @@ NOTES
   backup file you can move to another computer.
 - Allow microphone access the first time you press Record lesson.
 - App data lives in %LOCALAPPDATA%\TeachingStudio (safe to leave alone).
+
+NEW IN v3.1
+Cleaner one-row layout, pressure-true pen, Pen-only palm rejection,
+Select/move, ruler/protractor/number line, snap-to-grid, text editor,
+pages overview, searchable library, Classroom tools (student picker,
+dice, stamps, lesson template, private notes), record pause/resume.
+Press ? in the app for shortcuts.

@@ -1,6 +1,6 @@
 {
-  "version": "3.0",
+  "version": "3.1",
   "htmlUrl": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/Teaching-Studio.html",
-  "sha256": "7b96c682fa544b40e691de725a0929e1fefcf614523db1df729c8cf7d0f88d76",
-  "notes": "v3.0 Standalone Windows app (Teaching-Studio.exe, own window, no browser). All teacher tools kept: whiteboard, Deco 640 pressure, formulas, question bank, calculator/graph, periodic table, timer, record-while-compressing with voice isolation, PNG/PDF export, Present mode. Auto-update without reinstalling."
+  "sha256": "74e46539bc2cd7d0f88267ef9d11221a7598ea5c56d82c12184cfa8e61179156",
+  "notes": "v3.1 World-class layout: one clean top row at laptop widths, grouped tools, bigger board. New: pressure-true pen, Pen-only palm rejection, Select/move/duplicate/delete, ruler/protractor/number line, snap-to-grid, proper text editor, pages overview with reorder, searchable formulas/questions plus more IGCSE/A-Level content, Classroom tab (random student picker, dice/coin, exit-ticket/homework stamps, 5-page lesson template, private lesson notes), record pause/resume, help/shortcuts. Writing stays exactly as written. Auto-update without reinstalling."
 }

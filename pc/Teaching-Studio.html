@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teaching Studio v3.0 — Next-Gen Scholars Academy</title>
+<title>Teaching Studio v3.1 — Next-Gen Scholars Academy</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
 :root{--bg:#0f2233;--panel:#16324a;--panel2:#1d4060;--ink:#fff;--mut:#b9d2e4;--acc:#00b8a9;--acc2:#ffb020;--red:#ff5252}
@@ -42,11 +42,78 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 #status{color:var(--mut);font-size:12px}
 .present #tools,.present #side,.present #bottom{display:none}
 @media(max-width:900px){#side{width:240px}#tools{width:76px}}
+
+/* ===== v3.1 world-class layout ===== */
+:root{--bg:#0b1c2c;--panel:#102a40;--panel2:#173a56;--line:#24506f;--acc:#00c2a8;--acc2:#ffb020}
+body{font-size:14px}
+button{border-color:var(--line);border-radius:9px;padding:7px 11px;transition:filter .12s,background .12s}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+#top{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:7px 10px;gap:6px;scrollbar-width:thin;border-bottom:1px solid var(--line)}
+#top::-webkit-scrollbar{height:5px}#top>*{flex:0 0 auto}
+#logo{font-size:18px;margin-right:2px}#logo small{color:var(--acc2);font-size:11px;vertical-align:top}
+#lessonTitle{font-weight:700;min-width:150px}
+.grp{display:flex;gap:5px;align-items:center;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);border-radius:11px;padding:3px}
+.grp button{border-color:transparent;background:transparent}
+.grp button:hover{background:var(--panel2)}
+#btnRecord{background:#8e2323!important;border-color:#b23a3a!important;color:#fff}
+#btnPresent{background:var(--acc);color:#03251f;border-color:var(--acc)}
+#main{background:#42525f}
+#tools{width:138px;padding:9px 8px;gap:5px;border-right:1px solid var(--line)}
+#tools button{padding:8px 9px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+#tools button .k{opacity:.55;font-size:10px;font-weight:700}
+#tools h4{margin:9px 2px 3px}
+#boardWrap{background:radial-gradient(1200px 700px at 50% 40%,#6b7d8c,#465663)}
+#side{width:330px;border-left:1px solid var(--line)}
+#tabs button{padding:8px 1px}
+#bottom{flex-wrap:nowrap;overflow-x:auto;padding:7px 10px;gap:7px;border-top:1px solid var(--line);scrollbar-width:thin}
+#bottom>*{flex:0 0 auto}
+#status{margin-left:6px;white-space:nowrap}
+.sw{width:27px;height:27px}
+.toggle{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mut);cursor:pointer;background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:9px}
+.toggle input{accent-color:var(--acc)}
+#zoomInfo{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px;min-width:44px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(4,15,24,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:22px}
+.modal.open{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:980px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+.sheet h2{font-size:19px;margin-bottom:4px}.sheet .sub{color:var(--mut);font-size:13px;margin-bottom:14px;line-height:1.5}
+#thumbGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:13px}
+.thumb{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:7px;cursor:pointer}
+.thumb.cur{border-color:var(--acc)}
+.thumb img{width:100%;border-radius:7px;display:block;background:#fff}
+.thumb .row{display:flex;gap:4px;margin-top:7px;align-items:center}
+.thumb .row b{flex:1;font-size:12px}.thumb .row button{padding:4px 7px;font-size:11px}
+.kbd{display:grid;grid-template-columns:1fr 1fr;gap:7px 26px;font-size:13.5px;line-height:1.55}
+.kbd b{color:var(--acc2)}
+#textEdit{position:absolute;z-index:8;background:rgba(255,255,255,.96);color:#0f2233;border:2px solid var(--acc);border-radius:9px;padding:8px;font:600 20px Segoe UI;min-width:280px;min-height:64px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.classBtn{width:100%;margin-bottom:7px;text-align:left;padding:10px}
+#sideBody textarea{width:100%;background:#0b1b29;color:#fff;border:1px solid var(--line);border-radius:9px;padding:8px;font-size:13px;resize:vertical}
+#libSearch{width:100%;margin-bottom:9px}
+.bigPick{font-size:21px;font-weight:900;text-align:center;padding:13px;background:#0b1b29;border:1px solid var(--line);border-radius:12px;margin:8px 0;color:var(--acc2);min-height:56px}
+.present #top{opacity:.14}.present #top:hover{opacity:1}
+@media(max-width:1100px){#tools{width:112px}#side{width:285px}#student{display:none}}
+
+/* v3.1 layout fit fixes */
+#top{flex-wrap:wrap;overflow:visible}
+#top button{padding:6px 8px;font-size:12.5px}
+#logo{font-size:16px}
+#lessonTitle{min-width:118px;width:140px}
+#student{width:104px}
+#subject{width:112px}
+#timerBox{font-size:17px;min-width:82px;padding:3px 8px}
+#recQuality{width:132px;font-size:12px}
+#tools{width:132px;scrollbar-width:thin}
+#tools button{white-space:normal;font-size:12.5px}
+#bottom{flex-wrap:wrap;overflow:visible;padding-left:12px}
+@media(max-width:1500px){#student{display:none}}
+@media(max-width:1280px){#lessonTitle{width:112px}#subject{width:100px}#recQuality{width:112px}}
+@media(max-width:1450px){#subject{display:none}#lessonTitle{width:104px;min-width:90px}#timerBox{min-width:70px}#recQuality{width:118px}}
+@media(max-width:1450px){#bottom{gap:5px}.sw{width:23px;height:23px}input[type=range]{width:76px}#status{font-size:11px}#bottom button{padding:6px 7px;font-size:12px}}
+#tabs{flex-wrap:nowrap}#tabs button{font-size:11.5px;padding:8px 1px}
 </style></head>
 <script>
-/* Teaching Studio PC auto-update bootstrap v3.0 */
+/* Teaching Studio PC auto-update bootstrap v3.1 */
 (function(){try{
- var BUNDLED="3.0";
+ var BUNDLED="3.1";
  function cmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
   for(var i=0;i<Math.max(a.length,b.length);i++){var d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
  window.__tsCmp=cmp; window.__tsBundled=BUNDLED;
@@ -58,35 +125,33 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
 </script>
 <body>
 <div id="top">
- <div id="logo">Teaching <span>Studio</span> <small>v3.0</small></div>
+ <div id="logo">Teaching <span>Studio</span> <small>v3.1</small></div>
  <input type="text" id="lessonTitle" value="Untitled lesson" size="18" title="Lesson title">
  <input type="text" id="student" placeholder="Student name" size="13">
- <select id="subject"><option>Mathematics</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
+ <select id="subject"><option value="Mathematics">Maths</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>General</option></select>
  <div class="sp"></div>
  <div id="timerBox" title="Timer — click Timer panel to set">00:00</div>
- <button id="btnTimer">Timer</button>
- <button id="btnPanel">Library</button>
- <button id="btnNew">New</button>
- <button id="btnOpen">Open</button>
- <button id="btnSave">Save lesson</button>
- <button id="btnPNG">PNG</button>
- <button id="btnPDF">Export PDF</button>
- <button id="btnPresent">Present</button>
- <select id="recQuality" title="Recording compression"><option value="efficient">Efficient ~6 MB/min</option><option value="balanced">Balanced ~14 MB/min</option><option value="max">Maximum quality</option></select>
- <button id="btnRecord" class="warn">● Record lesson</button>
- <button id="btnUpdate" title="Check for updates">⟳ Update</button>
+ <span class="grp"><button id="btnTimer">Timer</button><button id="btnPanel">Library</button><button id="btnPages" title="All pages overview">Pages</button></span>
+ <span class="grp"><button id="btnNew">New</button><button id="btnOpen">Open</button><button id="btnSave" title="Save lesson file">Save</button></span>
+ <span class="grp"><button id="btnPNG" title="Export this page as image">PNG</button><button id="btnPDF" title="Export all pages as PDF">PDF</button></span>
+ <button id="btnPresent" title="Clean board for Meet / Zoom screen share">Present</button>
+ <button id="btnHelp" title="Keyboard shortcuts and help">?</button>
+ <select id="recQuality" title="Recording compression"><option value="efficient">Efficient ~6MB/m</option><option value="balanced">Balanced ~14MB/m</option><option value="max">Maximum quality</option></select>
+ <button id="btnRecord" class="warn">● Record lesson</button><button id="btnRecPause" style="display:none">Pause</button>
+ <button id="btnUpdate" title="Check for updates">⟳</button>
  <input type="file" id="fileOpen" accept=".json,.tstudio" hidden>
  <input type="file" id="fileImg" accept="image/*" hidden>
 </div>
 <div id="main">
  <div id="tools">
   <h4>Write</h4>
-  <button data-tool="pen" class="on">Pen</button>
+  <button data-tool="pen" class="on">Pen <span class="k">P</span></button>
   <button data-tool="fine">Fine pen</button>
   <button data-tool="marker">Marker</button>
   <button data-tool="highlight">Highlight</button>
-  <button data-tool="eraser">Eraser</button>
-  <button data-tool="text">Text</button>
+  <button data-tool="eraser">Eraser <span class="k">E</span></button>
+  <button data-tool="text">Text <span class="k">T</span></button>
+  <button data-tool="select">Select <span class="k">V</span></button>
   <h4>Shapes</h4>
   <button data-tool="line">Line</button>
   <button data-tool="arrow">Arrow</button>
@@ -94,9 +159,12 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
   <button data-tool="circle">Circle</button>
   <button data-tool="triangle">Triangle</button>
   <button data-tool="axes">Axes</button>
+  <button data-tool="ruler">Ruler (cm)</button>
+  <button data-tool="protractor">Protractor</button>
+  <button data-tool="numberline">Number line</button>
   <h4>Board</h4>
   <button data-tool="pan">Pan / move</button>
-  <button data-tool="laser">Laser</button>
+  <button data-tool="laser">Laser <span class="k">L</span></button>
   <button id="btnImg">Add image</button>
   <button id="btnUndo">Undo</button>
   <button id="btnRedo">Redo</button>
@@ -116,9 +184,10 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
   <div id="tabs">
    <button data-tab="formulas" class="on">Formulas</button>
    <button data-tab="questions">Questions</button>
-   <button data-tab="calc">Calculator</button>
-   <button data-tab="periodic">Periodic</button>
+   <button data-tab="calc">Calc</button>
+   <button data-tab="periodic">Elements</button>
    <button data-tab="timer">Timer</button>
+   <button data-tab="class">Class</button>
   </div>
   <div id="sideBody"></div>
  </div>
@@ -131,8 +200,25 @@ input[type=range]{width:110px} input[type=color]{width:38px;height:32px;border:n
  <span class="sp" style="flex:1"></span>
  <button id="pgPrev">◀ Page</button><span id="pgInfo" style="font-weight:700">Page 1 / 1</span>
  <button id="pgNext">Page ▶</button><button id="pgAdd">+ Add page</button><button id="pgDup">Duplicate</button>
+ <label class="toggle" title="Ignore palm/touch while writing with the pen"><input type="checkbox" id="penOnly"> Pen only</label>
+ <label class="toggle" title="Snap shapes to the graph grid"><input type="checkbox" id="snap"> Snap</label>
+ <span id="zoomInfo">100%</span>
  <span id="status">Ready — works fully offline. XP-Pen pressure supported.</span>
 </div>
+<div class="modal" id="pagesModal"><div class="sheet">
+ <h2>Lesson pages</h2><div class="sub">Click a page to open it. Move, duplicate or delete pages here — your writing is never changed.</div>
+ <div id="thumbGrid"></div>
+ <div style="margin-top:15px;text-align:right"><button id="pagesClose">Close</button></div></div></div>
+<div class="modal" id="helpModal"><div class="sheet">
+ <h2>Teaching Studio v3.1 — help</h2><div class="sub">Write naturally with mouse, touch or XP-Pen Deco 640 (pressure supported). Turn on <b>Pen only</b> to reject palm touches. <b>Present</b> hides the tools for a clean Meet/Zoom share. Everything works offline; updates download in the background and apply on restart.</div>
+ <div class="kbd">
+ <div><b>P</b> Pen &nbsp; <b>E</b> Eraser &nbsp; <b>L</b> Laser</div><div><b>T</b> Text &nbsp; <b>V</b> Select / move</div>
+ <div><b>Ctrl+Z / Ctrl+Y</b> Undo / redo</div><div><b>Ctrl+S</b> Save lesson</div>
+ <div><b>← →</b> Previous / next page</div><div><b>+ / −</b> Zoom &nbsp; <b>0</b> Fit board</div>
+ <div><b>Delete</b> Delete selected object</div><div><b>Ctrl+D</b> Duplicate selected</div>
+ <div><b>Esc</b> Exit Present / close panels</div><div><b>Mouse wheel</b> Zoom at cursor</div>
+ </div>
+ <div style="margin-top:16px;text-align:right"><button id="helpClose">Close</button></div></div></div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -163,10 +249,13 @@ function bgFill(c,bg,W,H){
 }
 function drawObj(c,o){
  c.save();c.strokeStyle=o.color;c.fillStyle=o.color;c.lineCap="round";c.lineJoin="round";
- if(o.t==="stroke"){c.globalAlpha=o.tool==="highlight"?0.35:1;c.lineWidth=o.size*(o.tool==="marker"?2.2:o.tool==="fine"?0.55:1);
-  c.beginPath();o.pts.forEach((p,i)=>{const w=o.pressure&&p[2]?o.size*(0.4+p[2]*1.2):null;
-   if(i===0)c.moveTo(p[0],p[1]);else c.lineTo(p[0],p[1])});c.stroke();
-  if(o.pts.length===1){c.beginPath();c.arc(o.pts[0][0],o.pts[0][1],c.lineWidth/2,0,7);c.fill()}}
+ if(o.t==="stroke"){c.globalAlpha=o.tool==="highlight"?0.35:1;
+  const base=o.size*(o.tool==="marker"?2.2:o.tool==="fine"?0.55:1);
+  if(o.pts.length===1){c.beginPath();c.arc(o.pts[0][0],o.pts[0][1],base/2,0,7);c.fill()}
+  else for(let i=1;i<o.pts.length;i++){const a=o.pts[i-1],b=o.pts[i];
+   const pr=o.pressure?((a[2]||0.5)+(b[2]||0.5))/2:0.5;
+   c.lineWidth=Math.max(0.6,base*(o.pressure?(0.45+pr*1.15):1));
+   c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}}
  else if(o.t==="shape"){c.lineWidth=o.size;const[x1,y1,x2,y2]=[o.x1,o.y1,o.x2,o.y2];c.beginPath();
   if(o.kind==="line") {c.moveTo(x1,y1);c.lineTo(x2,y2)}
   else if(o.kind==="arrow"){c.moveTo(x1,y1);c.lineTo(x2,y2);const a=Math.atan2(y2-y1,x2-x1);
@@ -178,6 +267,25 @@ function drawObj(c,o){
   else if(o.kind==="axes"){c.moveTo(x1,y2);c.lineTo(x2,y2);c.moveTo(x1,y2);c.lineTo(x1,y1);
    c.moveTo(x2,y2);c.lineTo(x2-18,y2-8);c.moveTo(x2,y2);c.lineTo(x2-18,y2+8);
    c.moveTo(x1,y1);c.lineTo(x1-8,y1+18);c.moveTo(x1,y1);c.lineTo(x1+8,y1+18)}
+  else if(o.kind==="ruler"){const len=Math.hypot(x2-x1,y2-y1),ang=Math.atan2(y2-y1,x2-x1);
+   c.save();c.translate(x1,y1);c.rotate(ang);c.strokeRect(0,-26,len,52);
+   c.font="600 17px Segoe UI";const cm=Math.max(1,Math.round(len/40));
+   for(let i=0;i<=cm;i++){const px=i*40;c.beginPath();c.moveTo(px,26);c.lineTo(px,i%5===0?-8:8);c.stroke();
+    if(i%1===0)c.fillText(i,px-5,-32)}c.fillText("cm",len-4,46);c.restore()}
+  else if(o.kind==="protractor"){const r=Math.max(60,Math.hypot(x2-x1,y2-y1));
+   c.beginPath();c.arc(x1,y1,r,Math.PI,0);c.closePath();c.stroke();
+   c.font="600 16px Segoe UI";
+   for(let d=0;d<=180;d+=10){const a=Math.PI-d*Math.PI/180,inner=d%30===0?r-26:r-15;
+    c.beginPath();c.moveTo(x1+inner*Math.cos(a),y1-inner*Math.sin(a));
+    c.lineTo(x1+r*Math.cos(a),y1-r*Math.sin(a));c.stroke();
+    if(d%30===0)c.fillText(d,x1+(r-48)*Math.cos(a)-10,y1-(r-48)*Math.sin(a)+5)}
+   c.beginPath();c.arc(x1,y1,5,0,7);c.fill()}
+  else if(o.kind==="numberline"){c.moveTo(x1,y1);c.lineTo(x2,y1);
+   c.moveTo(x2,y1);c.lineTo(x2-20,y1-9);c.moveTo(x2,y1);c.lineTo(x2-20,y1+9);
+   c.moveTo(x1,y1);c.lineTo(x1+20,y1-9);c.moveTo(x1,y1);c.lineTo(x1+20,y1+9);c.stroke();
+   c.font="600 20px Segoe UI";const n=10,step=(x2-x1)/(n*2);
+   for(let i=-n;i<=n;i++){const px=(x1+x2)/2+i*step;c.beginPath();c.moveTo(px,y1-11);c.lineTo(px,y1+11);c.stroke();
+    c.fillText(i,px-7,y1+38)}return}
   c.stroke()}
  else if(o.t==="text"){c.font="600 "+o.size+"px Segoe UI";String(o.text).split("\n").forEach((ln,i)=>c.fillText(ln,o.x,o.y+i*o.size*1.35))}
  else if(o.t==="image"&&o.img)c.drawImage(o.img,o.x,o.y,o.w,o.h);
@@ -191,37 +299,67 @@ function draw(){
  ctx.beginPath();ctx.rect(0,0,WORLD.w,WORLD.h);ctx.clip();
  pages[page].objects.forEach(o=>drawObj(ctx,o));
  if(drawing)drawObj(ctx,drawing);
+ if(typeof selected!=="undefined"&&selected&&pages[page].objects.includes(selected)){
+  const b=objBox(selected);ctx.save();ctx.strokeStyle="#00c2a8";ctx.lineWidth=2.5/view.s;
+  ctx.setLineDash([9/view.s,7/view.s]);ctx.strokeRect(b[0]-12,b[1]-12,b[2]-b[0]+24,b[3]-b[1]+24);ctx.restore()}
  ctx.restore();
  $("pgInfo").textContent="Page "+(page+1)+" / "+pages.length;
+ const zi=$("zoomInfo");if(zi)zi.textContent=Math.round(view.s*100)+"%";
  $("bgSel").value=pages[page].bg;
 }
 function toWorld(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left-view.x)/view.s,(e.clientY-r.top-view.y)/view.s]}
-function eraseAt(x,y){const p=pages[page];let changed=false;
+function objBox(o){
+ if(o.t==="stroke"){let a=[1e9,1e9,-1e9,-1e9];o.pts.forEach(pt=>{a[0]=Math.min(a[0],pt[0]);a[1]=Math.min(a[1],pt[1]);a[2]=Math.max(a[2],pt[0]);a[3]=Math.max(a[3],pt[1])});return a}
+ if(o.t==="shape")return[Math.min(o.x1,o.x2),Math.min(o.y1,o.y2),Math.max(o.x1,o.x2),Math.max(o.y1,o.y2)];
+ if(o.t==="text"){const lines=String(o.text).split("\n");return[o.x,o.y-o.size,o.x+Math.max(...lines.map(l=>l.length))*o.size*0.58,o.y+(lines.length-1)*o.size*1.35]}
+ if(o.t==="image")return[o.x,o.y,o.x+o.w,o.y+o.h];
+ return[0,0,0,0]}
+function eraseAt(x,y){const p=pages[page],rad=14+size*2.2;let changed=false;
  p.objects=p.objects.filter(o=>{
-  if(o.t==="stroke"){const hit=o.pts.some(pt=>Math.hypot(pt[0]-x,pt[1]-y)<26);if(hit)changed=true;return!hit}
-  if(o.t==="text"){const hit=Math.abs(o.x-x)<160&&Math.abs(o.y-y)<40;if(hit)changed=true;return!hit}
-  return true});return changed}
+  let hit;
+  if(o.t==="stroke")hit=o.pts.some(pt=>Math.hypot(pt[0]-x,pt[1]-y)<rad);
+  else{const b=objBox(o);hit=x>b[0]-8&&x<b[2]+8&&y>b[1]-8&&y<b[3]+8}
+  if(hit)changed=true;return!hit});return changed}
+let activePen=false,selected=null,selDrag=null;
 cv.addEventListener("pointerdown",e=>{
- cv.setPointerCapture(e.pointerId);const[x,y]=toWorld(e);
+ if(e.pointerType==="pen")activePen=true;
+ if(e.pointerType==="touch"&&($("penOnly").checked||activePen))return;
+ cv.setPointerCapture(e.pointerId);let[x,y]=toWorld(e);
+ if($("snap").checked&&["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline"].includes(tool)){
+  x=Math.round(x/40)*40;y=Math.round(y/40)*40}
+ if(tool==="select"){selected=null;
+  for(let i=pages[page].objects.length-1;i>=0;i--){const b=objBox(pages[page].objects[i]);
+   if(x>b[0]-10&&x<b[2]+10&&y>b[1]-10&&y<b[3]+10){selected=pages[page].objects[i];break}}
+  if(selected){snapshot();selDrag={x,y};status("Selected — drag to move, Delete removes, Ctrl+D duplicates")}
+  else status("Nothing selected");draw();return}
  if(tool==="laser")return;
  if(tool==="pan"||e.button===1){panning={cx:e.clientX,cy:e.clientY,vx:view.x,vy:view.y};return}
- if(tool==="text"){const t=prompt("Type text for the board:");if(t){snapshot();pages[page].objects.push({t:"text",x,y,text:t,color,size:Math.max(22,size*7)});draw();queueSave()}return}
+ if(tool==="text"){editTextAt(x,y,null,e);return}
  snapshot();
  if(tool==="eraser"){drawing={t:"erase"};if(eraseAt(x,y))draw();return}
- if(["line","arrow","rect","circle","triangle","axes"].includes(tool)){drawing={t:"shape",kind:tool,x1:x,y1:y,x2:x,y2:y,color,size};return}
+ if(["line","arrow","rect","circle","triangle","axes","ruler","protractor","numberline"].includes(tool)){drawing={t:"shape",kind:tool,x1:x,y1:y,x2:x,y2:y,color,size};return}
  drawing={t:"stroke",tool,color,size,pressure:e.pointerType==="pen",pts:[[x,y,e.pressure||0.5]]};draw();
 });
 cv.addEventListener("pointermove",e=>{
  const r=cv.getBoundingClientRect();
  if(tool==="laser"){$("laser").style.display="block";$("laser").style.left=(e.clientX-r.left)+"px";$("laser").style.top=(e.clientY-r.top)+"px";return}
  if(panning){view.x=panning.vx+(e.clientX-panning.cx);view.y=panning.vy+(e.clientY-panning.cy);draw();return}
- if(!drawing)return;const[x,y]=toWorld(e);
+ if(selDrag&&selected){let[x,y]=toWorld(e);const dx=x-selDrag.x,dy=y-selDrag.y;selDrag={x,y};
+  moveObj(selected,dx,dy);draw();return}
+ if(!drawing)return;let[x,y]=toWorld(e);
+ if($("snap").checked&&drawing.t==="shape"){x=Math.round(x/40)*40;y=Math.round(y/40)*40}
  if(drawing.t==="erase"){if(eraseAt(x,y))draw();return}
  if(drawing.t==="shape"){drawing.x2=x;drawing.y2=y;draw();return}
  const last=drawing.pts[drawing.pts.length-1];
  if(Math.hypot(x-last[0],y-last[1])>1.2){drawing.pts.push([x,y,e.pressure||0.5]);draw()}
 });
-function endDraw(){if(panning){panning=null;return}
+function moveObj(o,dx,dy){
+ if(o.t==="stroke")o.pts=o.pts.map(p=>[p[0]+dx,p[1]+dy,p[2]]);
+ else if(o.t==="shape"){o.x1+=dx;o.y1+=dy;o.x2+=dx;o.y2+=dy}
+ else{o.x+=dx;o.y+=dy}}
+function endDraw(){activePen=false;
+ if(selDrag){selDrag=null;queueSave();draw();return}
+ if(panning){panning=null;return}
  if(drawing&&drawing.t!=="erase")pages[page].objects.push(drawing);
  if(drawing)queueSave();drawing=null;draw()}
 cv.addEventListener("pointerup",endDraw);cv.addEventListener("pointercancel",endDraw);
@@ -261,7 +399,7 @@ $("btnPresent").onclick=()=>{document.body.classList.toggle("present");
  else document.exitFullscreen&&document.exitFullscreen();setTimeout(()=>{resize();fit()},80)};
 $("btnNew").onclick=()=>{if(confirm("Start a new lesson? Unsaved work stays in autosave until you write.")){
  pages=[{bg:"plain",objects:[]}];page=0;undoStack=[];redoStack=[];$("lessonTitle").value="Untitled lesson";fit();queueSave()}};
-function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.0",title:$("lessonTitle").value,
+function lessonJSON(){return JSON.stringify({app:"Teaching Studio PC",version:"3.1",title:$("lessonTitle").value,
  student:$("student").value,subject:$("subject").value,pages:pages.map(p=>({bg:p.bg,objects:p.objects.map(o=>{const c={...o};delete c.img;return c})}))},null,1)}
 function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $("btnSave").onclick=()=>{download(($("lessonTitle").value||"lesson").replace(/[^\w\- ]/g,"")+".tstudio.json",
@@ -345,7 +483,21 @@ const FORMULAS=[
 ["Constants","Gravity","g = 9.81 m/s² (≈ 10)"],
 ["Constants","Planck constant","h = 6.63 × 10⁻³⁴ J·s"],
 ["Constants","Electron charge","e = 1.60 × 10⁻¹⁹ C"],
-["Constants","Gas constant","R = 8.31 J/mol·K"]];
+["Constants","Gas constant","R = 8.31 J/mol·K"],
+["Mathematics","Discriminant","b² − 4ac  (>0 two roots, =0 repeated, <0 no real roots)"],
+["Mathematics","Binomial expansion","(a+b)ⁿ = Σ ⁿCᵣ aⁿ⁻ʳ bʳ"],
+["Mathematics","Trig identities","sin²θ + cos²θ = 1;  tan θ = sin θ / cos θ"],
+["Mathematics","Vectors","|a| = √(x²+y²);  midpoint = ((x₁+x₂)/2, (y₁+y₂)/2)"],
+["Mathematics","Probability","P(A or B) = P(A)+P(B)−P(A and B);  P(A and B)=P(A)×P(B) if independent"],
+["Physics","Resistors","Series: R=R₁+R₂   Parallel: 1/R=1/R₁+1/R₂"],
+["Physics","Transformer","Vs/Vp = Ns/Np;  VpIp = VsIs (ideal)"],
+["Physics","Specific heat","Q = mcΔθ"],
+["Physics","Latent heat","Q = mL  (temperature stays constant while changing state)"],
+["Physics","Half-life","N = N₀ × (½)^(t / half-life)"],
+["Chemistry","Electrolysis","Cathode (−): reduction, gain electrons. Anode (+): oxidation, lose electrons. OIL RIG"],
+["Chemistry","Titration","c₁V₁ / n₁ = c₂V₂ / n₂  (use the equation ratio)"],
+["Chemistry","Bond energy","ΔH = energy in (breaking) − energy out (making)"],
+["Chemistry","Empirical formula","mass ÷ Ar → divide by smallest → whole-number ratio"]];
 const QUESTIONS=[
 ["Mathematics","Solve 2x² − 5x − 3 = 0.","(2x+1)(x−3)=0, so x = −½ or x = 3."],
 ["Mathematics","A right triangle has sides 6 cm and 8 cm. Find the hypotenuse.","c = √(6²+8²) = √100 = 10 cm."],
@@ -361,7 +513,10 @@ const QUESTIONS=[
 ["Chemistry","0.5 mol of HCl is dissolved in 250 cm³. Find concentration.","V = 0.25 dm³, c = 0.5/0.25 = 2.0 mol/dm³."],
 ["Chemistry","What volume does 0.25 mol of CO₂ occupy at rtp?","V = 0.25 × 24 = 6.0 dm³."],
 ["Chemistry","Balance: __CH₄ + __O₂ → __CO₂ + __H₂O","CH₄ + 2O₂ → CO₂ + 2H₂O."],
-["Chemistry","An acid has [H⁺] = 1 × 10⁻³ mol/dm³. Find pH.","pH = −log(10⁻³) = 3."]];
+["Chemistry","An acid has [H⁺] = 1 × 10⁻³ mol/dm³. Find pH.","pH = −log(10⁻³) = 3."],
+["Mathematics","Solve x² − 7x + 12 = 0.","(x−3)(x−4)=0, so x = 3 or x = 4."],
+["Physics","A heater of 2 kW runs for 3 minutes. Energy transferred?","E = Pt = 2000 × 180 = 360,000 J = 360 kJ."],
+["Chemistry","25 cm³ of 0.10 mol/dm³ NaOH neutralises HCl 1:1. Moles of HCl?","n = cV = 0.10 × 0.025 = 0.0025 mol."]];
 const ELEMENTS="H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Ag I Ba Au Hg Pb U".split(" ");
 const ENAMES={H:"Hydrogen",He:"Helium",Li:"Lithium",Be:"Beryllium",B:"Boron",C:"Carbon",N:"Nitrogen",O:"Oxygen",F:"Fluorine",Ne:"Neon",Na:"Sodium",Mg:"Magnesium",Al:"Aluminium",Si:"Silicon",P:"Phosphorus",S:"Sulfur",Cl:"Chlorine",Ar:"Argon",K:"Potassium",Ca:"Calcium",Fe:"Iron",Cu:"Copper",Zn:"Zinc",Ag:"Silver",I:"Iodine",Ba:"Barium",Au:"Gold",Hg:"Mercury",Pb:"Lead",U:"Uranium"};
 let tab="formulas";
@@ -372,13 +527,19 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{tab=b.datase
 function renderPanel(){
  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
  const B=$("sideBody");B.innerHTML="";
+ if(tab==="formulas"||tab==="questions"){
+  const inp=document.createElement("input");inp.id="libSearch";inp.type="text";
+  inp.placeholder="Search "+tab+"…  (e.g. mole, gradient, energy)";inp.value=window._libQ||"";
+  inp.oninput=()=>{window._libQ=inp.value;const v=inp.value,pos=inp.selectionStart;renderPanel();
+   const n=$("libSearch");if(n){n.focus();n.setSelectionRange(pos,pos)}};
+  B.appendChild(inp)}
  if(tab==="formulas"){let last="";
-  FORMULAS.forEach(f=>{if(f[0]!==last){last=f[0];B.innerHTML+="<h4>"+last+"</h4>"}
+  FORMULAS.filter(f=>!(window._libQ||"")||(f[0]+" "+f[1]+" "+f[2]).toLowerCase().includes(window._libQ.toLowerCase())).forEach(f=>{if(f[0]!==last){last=f[0];B.innerHTML+="<h4>"+last+"</h4>"}
    const d=document.createElement("div");d.className="item";d.innerHTML="<b>"+f[1]+"</b><br>"+f[2];
    d.title="Click to put on board";d.onclick=()=>insertText(f[1]+":  "+f[2],32);B.appendChild(d)});
   B.innerHTML+="<p style='color:var(--mut);font-size:12px'>Click any formula to place it on the board.</p>"}
  if(tab==="questions"){
-  QUESTIONS.forEach((q,i)=>{const d=document.createElement("div");d.className="item";
+  QUESTIONS.map((q,i)=>[q,i]).filter(([q])=>!(window._libQ||"")||(q[0]+" "+q[1]).toLowerCase().includes(window._libQ.toLowerCase())).forEach(([q,i])=>{const d=document.createElement("div");d.className="item";
    d.innerHTML="<b>"+q[0]+" Q"+(i+1)+"</b><br>"+q[1]+"<br><span style='color:var(--mut)'>Click: question on this page, worked solution on next page.</span>";
    d.onclick=()=>{insertText(q[0]+" question:\n"+q[1],36);
     snapshot();pages.splice(page+1,0,{bg:pages[page].bg,objects:[{t:"text",x:90,y:140,text:"Worked solution:\n"+q[2],color:"#2e7d32",size:36}]});
@@ -392,6 +553,7 @@ function renderPanel(){
   B.innerHTML+="<p style='color:var(--mut);font-size:12px;margin-top:8px'>First 36 elements in order, plus Ag, I, Ba, Au, Hg, Pb, U.</p>"}
  if(tab==="calc")renderCalc(B);
  if(tab==="timer")renderTimer(B);
+ if(tab==="class")renderClass(B);
 }
 // ---- Calculator + graph ----
 function calcEval(expr){
@@ -482,6 +644,16 @@ addEventListener("keydown",e=>{
  else if(e.key==="ArrowLeft")$("pgPrev").click();
  else if(e.key==="+"||e.key==="=")zoom(1.15);
  else if(e.key==="-")zoom(0.87);
+ else if(e.key==="t"||e.key==="T")document.querySelector('[data-tool="text"]').click();
+ else if(e.key==="v"||e.key==="V")document.querySelector('[data-tool="select"]').click();
+ else if(e.key==="0")fit();
+ else if(e.key==="Escape"){document.body.classList.remove("present");
+  $("pagesModal").classList.remove("open");$("helpModal").classList.remove("open");setTimeout(()=>{resize();fit()},60)}
+ else if((e.key==="Delete"||e.key==="Backspace")&&typeof selected!=="undefined"&&selected){
+  snapshot();pages[page].objects=pages[page].objects.filter(o=>o!==selected);selected=null;draw();queueSave();status("Deleted")}
+ else if(e.ctrlKey&&e.key.toLowerCase()==="d"&&typeof selected!=="undefined"&&selected){
+  e.preventDefault();snapshot();const c=JSON.parse(JSON.stringify(selected));moveObj(c,36,36);
+  pages[page].objects.push(c);selected=c;rehydrate();draw();queueSave();status("Duplicated")}
 });
 ["lessonTitle","student","subject"].forEach(id=>$(id).addEventListener("input",queueSave));
 try{const saved=JSON.parse(localStorage.getItem("tstudio-pc")||"null");
@@ -492,8 +664,125 @@ try{const saved=JSON.parse(localStorage.getItem("tstudio-pc")||"null");
 resize();fit();timerShow();
 
 
+
+// ---- v3.1: text editor, pages overview, classroom tools, help ----
+function editTextAt(x,y,existing,evt){
+ const old=$("textEdit");if(old)old.remove();
+ const ta=document.createElement("textarea");ta.id="textEdit";
+ const r=$("boardWrap").getBoundingClientRect();
+ ta.style.left=Math.min(r.width-310,Math.max(6,x*view.s+view.x))+"px";
+ ta.style.top=Math.min(r.height-110,Math.max(6,y*view.s+view.y))+"px";
+ ta.placeholder="Type, then click away. Ctrl+Enter to place.";
+ if(existing)ta.value=existing.text;
+ $("boardWrap").appendChild(ta);ta.focus();
+ let done=false;
+ const commit=()=>{if(done)return;done=true;const t=ta.value.trim();ta.remove();
+  if(!t)return;snapshot();
+  if(existing)existing.text=t;
+  else pages[page].objects.push({t:"text",x,y:y+Math.max(22,size*7)*0.9,text:t,color,size:Math.max(22,size*7)});
+  draw();queueSave()};
+ ta.onblur=commit;
+ ta.onkeydown=e=>{e.stopPropagation();
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))commit();
+  if(e.key==="Escape"){done=true;ta.remove()}};
+}
+cv.addEventListener("dblclick",e=>{
+ const[x,y]=toWorld(e);
+ for(let i=pages[page].objects.length-1;i>=0;i--){const o=pages[page].objects[i];
+  if(o.t==="text"){const b=objBox(o);
+   if(x>b[0]-10&&x<b[2]+10&&y>b[1]-10&&y<b[3]+10){editTextAt(o.x,o.y-o.size,o,e);return}}}
+});
+$("btnPages").onclick=()=>{renderThumbs();$("pagesModal").classList.add("open")};
+$("pagesClose").onclick=()=>$("pagesModal").classList.remove("open");
+$("btnHelp").onclick=()=>$("helpModal").classList.add("open");
+$("helpClose").onclick=()=>$("helpModal").classList.remove("open");
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{
+ if(e.target===m)m.classList.remove("open")}));
+function renderThumbs(){
+ const G=$("thumbGrid");G.innerHTML="";
+ pages.forEach((p,i)=>{
+  const d=document.createElement("div");d.className="thumb"+(i===page?" cur":"");
+  const img=document.createElement("img");img.src=renderPage(i,0.32).toDataURL("image/jpeg",0.72);
+  img.alt="Page "+(i+1);d.appendChild(img);
+  const row=document.createElement("div");row.className="row";
+  row.innerHTML="<b>Page "+(i+1)+"</b>";
+  const mk=(label,title,fn)=>{const b=document.createElement("button");b.textContent=label;b.title=title;
+   b.onclick=ev=>{ev.stopPropagation();fn()};row.appendChild(b)};
+  mk("←","Move earlier",()=>{if(i>0){snapshot();[pages[i-1],pages[i]]=[pages[i],pages[i-1]];
+   if(page===i)page--;else if(page===i-1)page++;renderThumbs();draw();queueSave()}});
+  mk("→","Move later",()=>{if(i<pages.length-1){snapshot();[pages[i+1],pages[i]]=[pages[i],pages[i+1]];
+   if(page===i)page++;else if(page===i+1)page--;renderThumbs();draw();queueSave()}});
+  mk("Copy","Duplicate page",()=>{snapshot();
+   pages.splice(i+1,0,JSON.parse(JSON.stringify(pages[i])));rehydrate();renderThumbs();draw();queueSave()});
+  mk("Delete","Delete page",()=>{if(pages.length===1){status("A lesson needs at least one page");return}
+   if(confirm("Delete page "+(i+1)+"?")){snapshot();pages.splice(i,1);
+    page=Math.min(page,pages.length-1);selected=null;renderThumbs();draw();queueSave()}});
+  d.appendChild(row);
+  d.onclick=()=>{page=i;selected=null;draw();$("pagesModal").classList.remove("open")};
+  G.appendChild(d)});
+}
+let lessonNotes="";
+try{lessonNotes=localStorage.getItem("tstudio-pc-notes")||""}catch(e){}
+function stamp(text,col){insertText(text,40);
+ const o=pages[page].objects[pages[page].objects.length-1];if(o&&col)o.color=col;draw()}
+function renderClass(B){
+ B.innerHTML="<h4>Classroom tools</h4>"+
+ '<div class="bigPick" id="pickOut">Ready</div>'+
+ '<button class="classBtn" id="btnPick">Pick a student at random</button>'+
+ '<textarea id="namesBox" rows="4" placeholder="Student names, one per line"></textarea>'+
+ '<div style="display:flex;gap:6px;margin:8px 0"><button id="btnDice" style="flex:1">Roll dice</button>'+
+ '<button id="btnCoin" style="flex:1">Flip coin</button></div>'+
+ "<h4>Quick stamps (placed on board)</h4>"+
+ '<button class="classBtn" data-stamp="Exit ticket: write one thing you learned and one question you still have.|#1565c0">Exit ticket</button>'+
+ '<button class="classBtn" data-stamp="Homework: complete the questions on this page before next lesson.|#6a1b9a">Homework</button>'+
+ '<button class="classBtn" data-stamp="Check your work: units, signs and significant figures.|#ef6c00">Check your work</button>'+
+ '<button class="classBtn" data-stamp="Well done — excellent work today.|#2e7d32">Praise stamp</button>'+
+ "<h4>Lesson template</h4>"+
+ '<button class="classBtn" id="btnTemplate">Start 5-page lesson (starter, teach, practise, check, homework)</button>'+
+ "<h4>Lesson notes (private, autosaved)</h4>"+
+ '<textarea id="notesBox" rows="6" placeholder="What to cover next, weak topics, homework set…"></textarea>';
+ const names=B.querySelector("#namesBox");
+ try{names.value=localStorage.getItem("tstudio-pc-names")||""}catch(e){}
+ names.oninput=()=>{try{localStorage.setItem("tstudio-pc-names",names.value)}catch(e){}};
+ B.querySelector("#btnPick").onclick=()=>{
+  const list=names.value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const out=B.querySelector("#pickOut");
+  if(!list.length){out.textContent="Add names first";return}
+  let n=0;const iv=setInterval(()=>{out.textContent=list[Math.floor(Math.random()*list.length)];
+   if(++n>12){clearInterval(iv);status("Picked: "+out.textContent)}},70)};
+ B.querySelector("#btnDice").onclick=()=>{
+  B.querySelector("#pickOut").textContent="Dice: "+(1+Math.floor(Math.random()*6))};
+ B.querySelector("#btnCoin").onclick=()=>{
+  B.querySelector("#pickOut").textContent=Math.random()<0.5?"Heads":"Tails"};
+ B.querySelectorAll("[data-stamp]").forEach(b=>b.onclick=()=>{
+  const[t,c]=b.dataset.stamp.split("|");stamp(t,c)});
+ B.querySelector("#btnTemplate").onclick=()=>{
+  if(!confirm("Replace the board with a 5-page lesson template? Current pages stay in autosave until you write."))return;
+  snapshot();
+  const subj=$("subject").value,title=$("lessonTitle").value;
+  const mk=(head,body)=>({bg:"plain",objects:[
+   {t:"text",x:90,y:130,text:head,color:"#0f2233",size:52},
+   {t:"text",x:90,y:215,text:body,color:"#1565c0",size:34}]});
+  pages=[mk(title+" — Starter","Recall: what do you remember from last lesson?"),
+   mk("Learn","Key idea, worked example, then your turn."),
+   mk("Practise","Try these questions. Show every step."),
+   mk("Check","Exit ticket: one thing learned, one question left."),
+   mk("Homework","Complete before next lesson. Bring your working.")];
+  page=0;selected=null;fit();draw();queueSave();status(subj+" lesson template ready")};
+ const notes=B.querySelector("#notesBox");notes.value=lessonNotes;
+ notes.oninput=()=>{lessonNotes=notes.value;
+  try{localStorage.setItem("tstudio-pc-notes",lessonNotes)}catch(e){}queueSave()};
+}
+
 // ---- Lesson recorder: compresses while recording (board + voice) ----
 let recorder=null,recChunks=[],recStream=null,recStart=0,recTick=null;
+$("btnRecPause").onclick=()=>{
+ if(!recorder)return;
+ if(recorder.state==="recording"){recorder.pause();window._recPauseAt=Date.now();
+  $("btnRecPause").textContent="Resume";status("Recording paused — board and voice are not being recorded")}
+ else if(recorder.state==="paused"){recorder.resume();
+  window._recPausedMs=(window._recPausedMs||0)+(Date.now()-(window._recPauseAt||Date.now()));
+  $("btnRecPause").textContent="Pause";status("Recording resumed")}};
 $("btnRecord").onclick=async()=>{
  if(recorder&&recorder.state!=="inactive"){recorder.stop();return}
  try{
@@ -518,18 +807,19 @@ $("btnRecord").onclick=async()=>{
    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
    a.download=($("lessonTitle").value||"Teaching-Studio-Lesson").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-")+"."+ext;
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-   $("btnRecord").textContent="● Record lesson";
+   $("btnRecord").textContent="● Record lesson";$("btnRecPause").style.display="none";
    status("Recording saved ("+(blob.size/1048576).toFixed(1)+" MB) — already compressed, no compressor needed");
   };
-  recorder.start(1000); recStart=Date.now();
-  recTick=setInterval(()=>{const sec=Math.floor((Date.now()-recStart)/1000);
+  recorder.start(1000); recStart=Date.now();window._recPausedMs=0;window._recPauseAt=0;
+  $("btnRecPause").style.display="";$("btnRecPause").textContent="Pause";
+  recTick=setInterval(()=>{const sec=Math.floor((Date.now()-recStart-(window._recPausedMs||0)-(recorder&&recorder.state==="paused"?Date.now()-(window._recPauseAt||Date.now()):0))/1000);
    $("btnRecord").textContent="■ Stop "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")},500);
   $("btnRecord").textContent="■ Stop 00:00";
  }catch(e){status("Recording could not start: "+e.message)}
 };
 
 // ---- Auto-update: checks GitHub on open, downloads newer version, applies on reload ----
-const TS_VERSION="3.0";
+const TS_VERSION="3.1";
 const TS_FEED="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/pc/version.json";
 function tsCmp(a,b){a=String(a).split(".").map(Number);b=String(b).split(".").map(Number);
  for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
