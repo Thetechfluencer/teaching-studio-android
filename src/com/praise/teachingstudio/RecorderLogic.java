@@ -37,6 +37,26 @@ class RecorderLogic{
   if(mode==COMP_BALANCED)return Math.min(Math.max(64,kbps),128);
   return kbps;
  }
+ // v3.9 board-direct aspect presets. quality = short side (480/720/1080).
+ static final int ASPECT_16_9=0,ASPECT_9_16=1,ASPECT_1_1=2,ASPECT_4_5=3;
+ static int[] aspectSize(int aspect,int quality){
+  int q=quality<=0?1080:quality;int w,h;
+  switch(aspect){
+   case ASPECT_9_16:w=q;h=Math.round(q*16f/9f);break;
+   case ASPECT_1_1:w=q;h=q;break;
+   case ASPECT_4_5:w=q;h=Math.round(q*5f/4f);break;
+   default:w=Math.round(q*16f/9f);h=q;
+  }
+  return new int[]{Math.max(320,w/2*2),Math.max(240,h/2*2)};
+ }
+ static String aspectLabel(int aspect){
+  switch(aspect){
+   case ASPECT_9_16:return "Portrait 9:16 (Shorts/TikTok/Reels)";
+   case ASPECT_1_1:return "Square 1:1 (social feed)";
+   case ASPECT_4_5:return "Portrait 4:5 (Facebook/Instagram feed)";
+   default:return "Landscape 16:9 (YouTube lesson)";
+  }
+ }
  static String compressionLabel(int mode){
   return mode==COMP_BALANCED?"Balanced":mode==COMP_MAXIMUM?"Maximum quality":"Efficient (compress while recording)";
  }

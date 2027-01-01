@@ -3,7 +3,8 @@ import android.content.Context;import android.graphics.*;import android.view.*;i
 class BoardView extends View{
  interface Listener{void changed();void status(String s);void shapeSuggested(Obj stroke,String shape);default void writing(boolean active){}}
  Listener listener;Lesson lesson=new Lesson();
- String tool="pen";int color=Color.BLACK;float strokeWidth=5,alpha=1;boolean pressureOn=true;float grid=48;
+ String tool="pen";int revealCount=-1;boolean continuousScroll=false;
+ int color=Color.BLACK;float strokeWidth=5,alpha=1;boolean pressureOn=true;float grid=48;
  float scale=1,offX=40,offY=40;int exportW=0,exportH=0;Obj current=null,selected=null;float lastX,lastY,startWX,startWY;boolean navigating=false;
  ArrayList<Pt> laser=new ArrayList<>();long laserAt=0;
  HashMap<String,Bitmap> bmpCache=new HashMap<>();
@@ -79,7 +80,7 @@ class BoardView extends View{
   if(p.rotation!=0)c.rotate(p.rotation,550,400);
   drawBg(c,p);drawGuides(c,p);
   float vl=wx(-60),vt=wy(-60),vr=wx(getWidth()+60),vb=wy(getHeight()+60);
-  for(Obj o:p.objs){RectF b=o.bounds();if(b.right<vl||b.left>vr||b.bottom<vt||b.top>vb)continue;drawObj(c,o);}
+  int revealIdx=0;for(Obj o:p.objs){if(revealCount>=0&&revealIdx++>=revealCount)break;RectF b=o.bounds();if(b.right<vl||b.left>vr||b.bottom<vt||b.top>vb)continue;drawObj(c,o);}
   if(current!=null){drawObj(c,current);
    if(predictionOn&&current.type==Obj.STROKE&&current.pts.size()>=2){Pt a=current.pts.get(current.pts.size()-2),b=current.pts.get(current.pts.size()-1);
     double[] q=StudioTools.predictedPoint(a.x,a.y,b.x,b.y,18/scale);
@@ -446,6 +447,14 @@ class BoardView extends View{
   float sx=e.getX(),sy=e.getY();
   if(split&&sx>getWidth()*splitFrac&&e.getPointerCount()<2)return true;
   if(stylus){sx=sx*calibX+calibOffX;sy=sy*calibY+calibOffY;}
+  // v3.9 continuous board: one finger scrolls up/down through long working;
+  // the pen/stylus still writes. Page mode keeps finger writing.
+  if(continuousScroll&&!stylus&&e.getPointerCount()<2){
+   if(action==MotionEvent.ACTION_DOWN){navigating=true;lastX=sx;lastY=sy;}
+   else if(action==MotionEvent.ACTION_MOVE&&navigating){offY+=sy-lastY;lastX=sx;lastY=sy;invalidate();}
+   else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)navigating=false;
+   return true;
+  }
   if(e.getPointerCount()>=2||tool.equals("pan")){
    if(stylusDown&&e.getPointerCount()>=2)return true; // palm + stylus: keep writing
    if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){navigating=true;lastX=e.getX(0);lastY=e.getY(0);if(e.getPointerCount()>=2)lastDist=dist(e);}
@@ -495,7 +504,9 @@ class BoardView extends View{
      float hsx=e.getHistoricalX(i),hsy=e.getHistoricalY(i);if(stylus){hsx=hsx*calibX+calibOffX;hsy=hsy*calibY+calibOffY;}
      float hx=wx(hsx),hy=wy(hsy),ht=tilt;try{ht=e.getHistoricalAxisValue(MotionEvent.AXIS_TILT,i);}catch(Exception ex){}
      addInk(hx,hy,e.getHistoricalPressure(i),ht,false);}
-   addInk(x,y,pressure,tilt,false);invalidate();}
+   addInk(x,y,pressure,tilt,false);
+   if(continuousScroll){if(sy>getHeight()*0.92f)offY-=getHeight()*0.25f;else if(sy<getHeight()*0.06f&&offY<40)offY=Math.min(40,offY+getHeight()*0.25f);}
+   invalidate();}
   }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
    if(gt.equals("lasso")&&lasso!=null){
     selection.clear();selected=null;

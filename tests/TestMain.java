@@ -275,6 +275,13 @@ public class TestMain{
   check("v37 h264 efficient still small",RecorderLogic.smartBitrate(1600,720,24,false,RecorderLogic.COMP_EFFICIENT)<oldBr*0.6);
   check("v37 effective fps/audio caps",RecorderLogic.effectiveFps(RecorderLogic.COMP_EFFICIENT,30)==24&&RecorderLogic.effectiveFps(RecorderLogic.COMP_MAXIMUM,30)==30&&RecorderLogic.effectiveAudioKbps(RecorderLogic.COMP_EFFICIENT,192)==96&&RecorderLogic.effectiveAudioKbps(RecorderLogic.COMP_BALANCED,192)==128&&RecorderLogic.effectiveAudioKbps(RecorderLogic.COMP_MAXIMUM,192)==192);
   check("v37 labels",RecorderLogic.compressionLabel(0).contains("Efficient")&&RecorderLogic.presetLabel(1080,24,true,effBr,96000,0).contains("MB/min"));
+  // v3.9 board-direct aspect presets
+  int[] a169=RecorderLogic.aspectSize(0,720);check("aspect 16:9 720 = 1280x720",a169[0]==1280&&a169[1]==720);
+  int[] a916=RecorderLogic.aspectSize(1,720);check("aspect 9:16 720 = 720x1280",a916[0]==720&&a916[1]==1280);
+  int[] a11=RecorderLogic.aspectSize(2,720);check("aspect 1:1 720",a11[0]==720&&a11[1]==720);
+  int[] a45=RecorderLogic.aspectSize(3,720);check("aspect 4:5 720 = 720x900",a45[0]==720&&a45[1]==900);
+  int[] a1080=RecorderLogic.aspectSize(0,1080);check("aspect 16:9 1080 = 1920x1080",a1080[0]==1920&&a1080[1]==1080);
+  check("aspect labels",RecorderLogic.aspectLabel(1).contains("9:16")&&RecorderLogic.aspectLabel(3).contains("4:5"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

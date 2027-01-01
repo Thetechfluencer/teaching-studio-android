@@ -3,15 +3,15 @@ import android.Manifest;import android.app.*;import android.content.*;import and
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
  BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true,landscapeOnly=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
- boolean dark=true,live=false,focusMode=false,studentView=false,laptopMode=false;Button studentExitBtn;TextView studentPageChip;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
+ boolean dark=true,live=false,focusMode=false,studentView=false,laptopMode=false,cleanRec=false,recPortrait=false;LinearLayout cleanBar;Button cleanEdge;Button studentExitBtn;TextView studentPageChip;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=21;static final String VERSION_NAME="3.7";
+ static final int VERSION_CODE=23;static final String VERSION_NAME="3.9";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
- int recordQuality=1080;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO,recCompression=RecorderLogic.COMP_EFFICIENT;
+ int recordQuality=1080,recAspect=0;boolean recBoardDirect=true;BoardRecorder boardRec;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO,recCompression=RecorderLogic.COMP_EFFICIENT;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   // v3.1: landscape by default so writing is large; Settings can release it.
@@ -41,7 +41,7 @@ public class MainActivity extends Activity{
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
-  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);recCompression=prefs().getInt("recCompression",RecorderLogic.COMP_EFFICIENT);
+  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);recCompression=prefs().getInt("recCompression",RecorderLogic.COMP_EFFICIENT);recPortrait=prefs().getBoolean("recPortrait",false);recAspect=prefs().getInt("recAspect",recPortrait?1:0);recBoardDirect=prefs().getBoolean("recBoardDirect",true);board.continuousScroll=prefs().getBoolean("continuousScroll",false);
   // v3.5 one-time quality-first migration (Praise: recording must not stop,
   // large clear file, efficient codec, no compressor needed afterwards).
   if(!prefs().getBoolean("qualityFirstV35",false)){
@@ -116,6 +116,16 @@ public class MainActivity extends Activity{
   FrameLayout.LayoutParams selp=new FrameLayout.LayoutParams(-2,dp(36),Gravity.TOP|Gravity.END);selp.setMargins(dp(6),dp(6),dp(6),dp(6));boardFrame.addView(studentExitBtn,selp);
   studentPageChip=new TextView(this);studentPageChip.setTextSize(11);studentPageChip.setTextColor(Color.argb(200,255,255,255));studentPageChip.setBackground(chip(Color.argb(130,13,27,48)));studentPageChip.setPadding(dp(8),dp(3),dp(8),dp(3));studentPageChip.setVisibility(View.GONE);
   FrameLayout.LayoutParams spcp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);spcp.setMargins(dp(6),dp(6),dp(6),dp(6));boardFrame.addView(studentPageChip,spcp);
+  cleanEdge=new Button(this);cleanEdge.setText("");cleanEdge.setContentDescription("Show clean recording controls");cleanEdge.setBackgroundColor(Color.TRANSPARENT);cleanEdge.setVisibility(View.GONE);cleanEdge.setOnClickListener(v->{cleanBar.setVisibility(View.VISIBLE);cleanEdge.setVisibility(View.GONE);handler.postDelayed(()->{if(cleanRec){cleanBar.setVisibility(View.GONE);cleanEdge.setVisibility(View.VISIBLE);}},6000);});
+  FrameLayout.LayoutParams celp=new FrameLayout.LayoutParams(dp(56),dp(56),Gravity.TOP|Gravity.END);boardFrame.addView(cleanEdge,celp);
+  cleanBar=new LinearLayout(this);cleanBar.setOrientation(LinearLayout.HORIZONTAL);cleanBar.setGravity(Gravity.CENTER);cleanBar.setBackground(chip(Color.argb(235,7,26,53)));cleanBar.setPadding(dp(6),dp(6),dp(6),dp(6));cleanBar.setVisibility(View.GONE);
+  liveOverlayBtn(cleanBar,"Pen",v->setTool("pen"));liveOverlayBtn(cleanBar,"Eraser",v->setTool("eraser"));liveOverlayBtn(cleanBar,"Undo",v->{board.undo();updateLabels();});
+  liveOverlayBtn(cleanBar,"◀",v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});
+  liveOverlayBtn(cleanBar,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
+  liveOverlayBtn(cleanBar,"+ Board",v->addBoardPage());liveOverlayBtn(cleanBar,"⇅ Scroll",v->toggleContinuous());liveOverlayBtn(cleanBar,"Reveal ▶",v->revealNext());liveOverlayBtn(cleanBar,"Pause/Resume",v->{if(BoardRecorder.recording){if(BoardRecorder.paused)boardRec.resume();else boardRec.pause();}else serviceAction(RecordingService.paused?"RESUME":"PAUSE");});
+  liveOverlayBtn(cleanBar,"Stop & save",v->{if(BoardRecorder.recording){boardRec.stop();}else{serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);}});
+  liveOverlayBtn(cleanBar,"Hide",v->{cleanBar.setVisibility(View.GONE);if(cleanRec)cleanEdge.setVisibility(View.VISIBLE);});
+  FrameLayout.LayoutParams cblp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);cblp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(cleanBar,cblp);
   buildBars();buildHome();setContentView(root);applyTheme();
   Lesson last=loadLesson(prefs().getString("lastId",""));
   if(last!=null)board.setLesson(last);else{board.lesson.title="My first lesson";insertWelcome();}
@@ -250,7 +260,9 @@ public class MainActivity extends Activity{
  }
  void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
  void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
- void applyChrome(){ // OpenBoard clean board; Student View hides everything students should not see
+ void applyChrome(){
+  if(cleanRec){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);if(timerView!=null)timerView.setVisibility(View.GONE);if(cleanEdge!=null&&cleanBar.getVisibility()!=View.VISIBLE)cleanEdge.setVisibility(View.VISIBLE);return;}
+  if(cleanEdge!=null)cleanEdge.setVisibility(View.GONE);if(cleanBar!=null)cleanBar.setVisibility(View.GONE);
   if(studentView){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.VISIBLE);if(studentPageChip!=null)studentPageChip.setVisibility(View.VISIBLE);return;}
   if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);
   if(primaryBar!=null)primaryBar.setVisibility(View.VISIBLE);
@@ -347,9 +359,20 @@ public class MainActivity extends Activity{
   if(files!=null)for(File f:files){try{Lesson l=Lesson.parse(readFile(f));if(l!=null)list.add(l);}catch(Exception e){}}
   Collections.sort(list,(a,b)->Long.compare(b.updated,a.updated));
   if(list.isEmpty()){toast("No saved lessons yet");return;}
-  String[] names=new String[list.size()];SimpleDateFormat df=new SimpleDateFormat("d MMM, h:mm a",Locale.US);
-  for(int i=0;i<list.size();i++)names[i]=list.get(i).title+" — "+list.get(i).subject+" ("+list.get(i).pages.size()+" pages, "+df.format(new Date(list.get(i).updated))+")";
-  new AlertDialog.Builder(this).setTitle("My Lessons (offline)").setItems(names,(d,w)->lessonActions(list.get(w))).show();
+  SimpleDateFormat df=new SimpleDateFormat("d MMM, h:mm a",Locale.US);
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+  EditText search=new EditText(this);search.setHint("Search title or subject — Maths, Chemistry, Physics…");search.setSingleLine(true);search.setMinHeight(dp(52));
+  ListView lv=new ListView(this);box.addView(search);box.addView(lv,new LinearLayout.LayoutParams(-1,dp(420)));
+  ArrayList<Lesson> shown=new ArrayList<>(list);
+  Runnable refresh=()->{String q=search.getText().toString().trim().toLowerCase(Locale.US);shown.clear();
+   for(Lesson l:list)if(q.isEmpty()||l.title.toLowerCase(Locale.US).contains(q)||l.subject.toLowerCase(Locale.US).contains(q))shown.add(l);
+   String[] names=new String[shown.size()];
+   for(int i=0;i<shown.size();i++)names[i]=shown.get(i).title+" — "+shown.get(i).subject+" ("+shown.get(i).pages.size()+" pages, "+df.format(new Date(shown.get(i).updated))+")";
+   lv.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,names));};
+  search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){refresh.run();}public void afterTextChanged(Editable e){}});
+  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("My Lessons (offline, "+list.size()+")").setView(box).setNegativeButton("Close",null).create();
+  lv.setOnItemClickListener((parent,view,pos,id)->{dlg.dismiss();lessonActions(shown.get(pos));});
+  refresh.run();dlg.show();
  }
  void lessonActions(Lesson l){
   String[] acts={"Open","Rename","Duplicate","Delete"};
@@ -381,11 +404,12 @@ public class MainActivity extends Activity{
  void pagesDialog(){
   Page cur=board.page();
   String[] acts={"Add page","Duplicate page","Delete page","Move page left","Move page right","Go to page…","Page thumbnails",
-   (cur.bookmark?"Remove bookmark ★":"Bookmark this page ★"),"Rename page…","Rotate page 90°","Search text in lesson…","Export selected pages as PDF…"};
+   (cur.bookmark?"Remove bookmark ★":"Bookmark this page ★"),"Rename page…","Rotate page 90°","Search text in lesson…","Export selected pages as PDF…","Continuous scrolling board: ON/OFF (finger scrolls, pen writes)"};
   new AlertDialog.Builder(this).setTitle("Pages: "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+(cur.name.isEmpty()?"":" — "+cur.name)).setItems(acts,(d,w)->{
    if(w==6){thumbnailsDialog();return;}
    if(w==10){searchLessonDialog();return;}
    if(w==11){exportSelectedDialog();return;}
+   if(w==12){toggleContinuous();return;}
    if(w==8){EditText e=new EditText(this);e.setText(cur.name);e.setHint("Page name");
     new AlertDialog.Builder(this).setTitle("Rename page").setView(e).setPositiveButton("Save",(dd,ww)->{cur.name=e.getText().toString().trim();scheduleSave();updateLabels();}).setNegativeButton("Cancel",null).show();return;}
    board.pushUndo();
@@ -613,7 +637,7 @@ public class MainActivity extends Activity{
  void insertTeachingCard(String text){board.insertText(text,38);setTool("select");showHome(false);toast("Inserted — drag to position, write over it with Pen");}
  void answerCover(){Obj o=new Obj(Obj.SHAPE);o.shape="rect";o.color=Color.rgb(13,27,48);o.width=6;o.alpha=1;o.w=720;o.h=300;o.x=board.wx(board.getWidth()/2f)-360;o.y=board.wy(board.getHeight()/2f)-150;o.caption="Answer cover — select and drag away to reveal";board.addObj(o);board.insertText("ANSWER HIDDEN\nThink first. Reveal after trying.",42);setTool("select");showHome(false);toast("Answer cover added — drag it away to reveal");}
  void classToolsDialog(){
-  String[] acts={"Worked example scaffold","Misconception / exam trap card","Random student picker — fair, no repeats","Exit ticket","Answer cover — hide then reveal","Lesson summary for parent / WhatsApp","Lesson checklist","Mark-scheme feedback card","Support + challenge card","Key words / vocabulary card","Score calculator & next step","Quick quiz timer","Exam Focus Mode"};
+  String[] acts={"Worked example scaffold","Misconception / exam trap card","Random student picker — fair, no repeats","Exit ticket","Answer cover — hide then reveal","Lesson summary for parent / WhatsApp","Lesson checklist","Mark-scheme feedback card","Support + challenge card","Key words / vocabulary card","Score calculator & next step","Quick quiz timer","Exam Focus Mode","Step-by-step reveal — hide page, reveal one object at a time"};
   new AlertDialog.Builder(this).setTitle("Class tools").setItems(acts,(d,w)->{switch(w){
    case 0:insertTeachingCard(StudioTools.workedExample(board.lesson.subject,board.lesson.title));break;
    case 1:insertTeachingCard(StudioTools.misconceptionCard(board.lesson.subject,board.lesson.title));break;
@@ -627,6 +651,7 @@ public class MainActivity extends Activity{
    case 9:insertTeachingCard(StudioTools.vocabularyCard(board.lesson.subject,board.lesson.title));break;
    case 10:scoreDialog();break;
    case 11:quickQuizDialog();break;
+   case 13:revealNext();showHome(false);break;
    default:setFocusMode(true);}}).show();
  }
  void scoreDialog(){
@@ -969,7 +994,7 @@ public class MainActivity extends Activity{
   Uri uri=getContentResolver().insert(MediaStore.Files.getContentUri("external"),cv);OutputStream out=getContentResolver().openOutputStream(uri);FileInputStream in=new FileInputStream(f);byte[] b=new byte[8192];int n;while((n=in.read(b))>0)out.write(b,0,n);in.close();out.close();
   Intent i=new Intent(Intent.ACTION_SEND);i.setType("application/octet-stream");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share lesson backup"));}
  void recordDialog(){
-  boolean rec=RecordingService.recording,cd=RecordingService.countingDown;
+  boolean rec=RecordingService.recording||BoardRecorder.recording,cd=RecordingService.countingDown;
   long freeMb=getFilesDir().getFreeSpace()/1048576;
   android.util.DisplayMetrics dm=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(dm);
   int[] sz=RecorderLogic.scaledSize(dm.widthPixels,dm.heightPixels,recordQuality);
@@ -983,9 +1008,10 @@ public class MainActivity extends Activity{
      +"  •  "+RecordingService.markers.size()+" marker(s)"
    :"Not recording — "+preset;
   ArrayList<String> acts=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();
-  if(!rec&&!cd){acts.add("● Start recording"+(recMic?" (screen + microphone)":" (screen only, no microphone)"));keys.add("start");}
-  if(rec&&!RecordingService.paused){acts.add("❚❚ Pause");keys.add("pause");}
-  if(rec&&RecordingService.paused){acts.add("▶ Resume");keys.add("resume");}
+  if(!rec&&!cd){acts.add("Preparation Mode — prepare pages, preview clean board, check audio");keys.add("prep");acts.add("Format: "+RecorderLogic.aspectLabel(recAspect)+" — tap to change");keys.add("orient");acts.add("Recording type: "+(recBoardDirect?"BOARD-DIRECT clean (only board in video, controls never appear)":"SCREEN (whole screen, for Meet/other apps)")+" — tap to change");keys.add("rectype");acts.add("● Start CLEAN recording — controls hidden, tap top-right corner for Pause/Stop"+(recMic?" (board + microphone)":" (board only, no microphone)"));keys.add("start");}
+  boolean anyPaused=RecordingService.paused||BoardRecorder.paused;
+  if(rec&&!anyPaused){acts.add("❚❚ Pause");keys.add("pause");}
+  if(rec&&anyPaused){acts.add("▶ Resume");keys.add("resume");}
   if(rec){acts.add("⚑ Mark this moment (chapter marker)");keys.add("mark");}
   if(rec||cd){acts.add("■ Stop & save MP4");keys.add("stop");}
   if(!rec&&!cd){
@@ -1007,10 +1033,15 @@ public class MainActivity extends Activity{
    .setItems(acts.toArray(new String[0]),(d,w)->{
     switch(keys.get(w)){
      case "start":requestRecord();break;
-     case "pause":serviceAction("PAUSE");handler.postDelayed(this::recordDialog,350);break;
-     case "resume":serviceAction("RESUME");handler.postDelayed(this::recordDialog,350);break;
+     case "prep":preparationDialog();break;
+     case "orient":{String[] o={RecorderLogic.aspectLabel(0),RecorderLogic.aspectLabel(1),RecorderLogic.aspectLabel(2),RecorderLogic.aspectLabel(3)};
+       new AlertDialog.Builder(this).setTitle("Recording format").setItems(o,(dd,ww)->{recAspect=ww;recPortrait=ww==1||ww==3;prefs().edit().putInt("recAspect",recAspect).putBoolean("recPortrait",recPortrait).apply();recordDialog();}).show();break;}
+     case "rectype":{String[] o={"BOARD-DIRECT clean — only the board is recorded; controls can never appear in the video (recommended for lessons)","SCREEN — records whole screen incl. other apps (Meet/Zoom); revealed controls may appear"};
+       new AlertDialog.Builder(this).setTitle("Recording type").setItems(o,(dd,ww)->{recBoardDirect=ww==0;prefs().edit().putBoolean("recBoardDirect",recBoardDirect).apply();recordDialog();}).show();break;}
+     case "pause":if(BoardRecorder.recording)boardRec.pause();else serviceAction("PAUSE");handler.postDelayed(this::recordDialog,350);break;
+     case "resume":if(BoardRecorder.recording)boardRec.resume();else serviceAction("RESUME");handler.postDelayed(this::recordDialog,350);break;
      case "mark":serviceAction("MARK");handler.postDelayed(this::recordDialog,350);break;
-     case "stop":serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);break;
+     case "stop":if(BoardRecorder.recording)boardRec.stop();else{serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);}break;
      case "compression":{String[] o={"Efficient — compress while recording: smallest file, clear board writing/voice, no compressor needed afterwards (recommended)","Balanced — a little larger, more headroom for fast panning and simulations","Maximum quality — largest file, old quality-first rate"};
        new AlertDialog.Builder(this).setTitle("Compression while recording").setMessage("The phone compresses every frame as you teach, so the saved MP4 is already small. Efficient suits board lessons; choose Balanced/Maximum for fast-moving simulations.").setItems(o,(dd,ww)->{recCompression=ww==1?RecorderLogic.COMP_BALANCED:ww==2?RecorderLogic.COMP_MAXIMUM:RecorderLogic.COMP_EFFICIENT;if(recCompression!=RecorderLogic.COMP_MAXIMUM)recHevc=true;prefs().edit().putInt("recCompression",recCompression).putBoolean("recHevc",recHevc).apply();recordDialog();}).show();break;}
      case "quality":{String[] o={"480p — small file","720p — clear, smaller file","1080p — very clear (recommended)","Native — full screen size, largest and clearest"};
@@ -1049,6 +1080,7 @@ public class MainActivity extends Activity{
    }).show();
  }
  void afterRecording(){
+  if(!RecordingService.recording&&cleanRec)exitCleanRec();
   if(RecordingService.recording){handler.postDelayed(this::afterRecording,700);return;}
   if(RecordingService.lastPath==null||RecordingService.lastPath.isEmpty()){
    if(RecordingService.lastError!=null&&!RecordingService.lastError.isEmpty())toast(RecordingService.lastError);
@@ -1124,6 +1156,7 @@ public class MainActivity extends Activity{
   if(recMic&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)perms.add(Manifest.permission.RECORD_AUDIO);
   if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)perms.add(Manifest.permission.POST_NOTIFICATIONS);
   if(!perms.isEmpty()){requestPermissions(perms.toArray(new String[0]),REQ_PERM);toast("Allow permission, then tap Start recording again");return;}
+  if(recBoardDirect){startBoardRecording();return;}
   MediaProjectionManager mpm=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
   startActivityForResult(mpm.createScreenCaptureIntent(),REQ_RECORD);
  }
@@ -1137,7 +1170,52 @@ public class MainActivity extends Activity{
   i.putExtra("title",board.lesson.title);
   if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);
   startRecTimer();
+  enterCleanRec();
   toast(recCountdown>0?"Recording starts in "+recCountdown+" seconds — get your board ready":"● Recording — teach now. Record → Mark / Stop");
+ }
+ void startBoardRecording(){
+  enterCleanRec();setTool("pen");
+  Runnable begin=()->{
+   try{
+    boardRec=new BoardRecorder(this,board,(uri,name,dur,size,err)->handler.post(()->{
+     exitCleanRec();
+     if(err!=null){toast(err);return;}
+     new AlertDialog.Builder(this).setTitle("Clean recording saved")
+      .setMessage(name+"\nDuration: "+RecorderLogic.fmtClock(dur)+"\nSize: "+RecorderLogic.fmtSize(size)+"\nFormat: "+RecorderLogic.aspectLabel(recAspect)+"\nSaved in Movies/TeachingStudio\nOnly the board was recorded — no controls in the video.")
+      .setPositiveButton("Play",(d,w)->playRecording(uri))
+      .setNeutralButton("Share",(d,w)->shareRecording(uri,name))
+      .setNegativeButton("Done",null).show();
+    }));
+    boardRec.start(board.lesson.title,recAspect,recordQuality<=0?1080:recordQuality,recFps,recMic,recVoiceMode,recAudioKbps,recHevc,recCompression);
+    toast("● Board-direct recording — teach now. Tap top-right corner for Pause/Stop");
+   }catch(Exception e){
+    exitCleanRec();
+    new AlertDialog.Builder(this).setTitle("Board-direct recording could not start")
+     .setMessage(e.getMessage()+"\n\nUse Screen recording instead? It records the whole screen and keeps 30-minute Parts.")
+     .setPositiveButton("Use Screen recording",(d,w)->{recBoardDirect=false;prefs().edit().putBoolean("recBoardDirect",false).apply();requestRecord();})
+     .setNegativeButton("Cancel",null).show();
+   }
+  };
+  if(recCountdown>0){toast("Recording starts in "+recCountdown+" seconds — get your board ready");handler.postDelayed(begin,recCountdown*1000L);}
+  else begin.run();
+ }
+ void addBoardPage(){
+  board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;
+  board.selected=null;board.selection.clear();board.revealCount=-1;board.resetView();setTool("pen");
+  updateLabels();scheduleSave();toast("New board "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+" — write");
+ }
+ void toggleContinuous(){
+  board.continuousScroll=!board.continuousScroll;
+  prefs().edit().putBoolean("continuousScroll",board.continuousScroll).apply();
+  toast(board.continuousScroll?"Continuous board ON — finger scrolls down/up, pen writes. Writing near bottom auto-scrolls":"Page mode — finger writes, use + Board for a new page");
+  board.invalidate();
+ }
+ void revealNext(){
+  int total=board.page().objs.size();
+  if(board.revealCount<0){board.revealCount=0;toast("Step reveal: board hidden — tap Reveal ▶ for each step ("+total+" steps)");}
+  else if(board.revealCount<total){board.revealCount++;toast("Step "+board.revealCount+" / "+total);}
+  else{board.revealCount=-1;toast("Step reveal off — everything shown");}
+  board.invalidate();
  }
  void setLive(boolean on){
   live=on;
@@ -1147,6 +1225,9 @@ public class MainActivity extends Activity{
   if(live)liveChip.setText("● LIVE — board ready");
   showHome(false);updateLabels();
  }
+ void enterCleanRec(){cleanRec=true;moreTools=false;board.selected=null;board.selection.clear();setRequestedOrientation((recAspect==1||recAspect==3)?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);applyChrome();applyImmersive();board.invalidate();}
+ void exitCleanRec(){cleanRec=false;applyOrientationRequest();applyOrientationLayout();applyChrome();applyImmersive();}
+ void preparationDialog(){String[] a={"Preview exactly what students see (clean board)","Pages — add / reorder / duplicate","Templates — title, worked example, practice, summary","Check microphone — record a short voice note","Start CLEAN recording"};new AlertDialog.Builder(this).setTitle("Preparation Mode").setMessage("Prepare every page first. In Clean Recording, all controls hide so they do not obstruct writing or appear in the video. Tap the top-right corner during recording for Pen/Eraser, pages, Pause/Resume and Stop; controls auto-hide after 6 seconds.").setItems(a,(d,w)->{if(w==0)setStudentView(true);else if(w==1)pagesDialog();else if(w==2)templatesDialog();else if(w==3)voiceDialog();else requestRecord();}).setNegativeButton("Close",null).show();}
  void setStudentView(boolean on){
   studentView=on;showHome(false);
   if(on){moreTools=false;board.selected=null;board.selection.clear();board.invalidate();}
@@ -1831,7 +1912,7 @@ public class MainActivity extends Activity{
    }catch(Exception e){handler.post(()->toast("Update download failed: "+e.getMessage()));}
   }).start();
  }
- public void onBackPressed(){if(studentView)setStudentView(false);else if(focusMode)setFocusMode(false);else if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
+ public void onBackPressed(){if(cleanRec){cleanBar.setVisibility(View.VISIBLE);cleanEdge.setVisibility(View.GONE);}else if(studentView)setStudentView(false);else if(focusMode)setFocusMode(false);else if(homePanel.getVisibility()==View.VISIBLE)showHome(false);else if(live)setLive(false);else super.onBackPressed();}
  // ---------- v2.0 additions ----------
  void balancerDialog(){
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(10),dp(6),dp(10),dp(6));
