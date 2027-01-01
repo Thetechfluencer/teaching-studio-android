@@ -3,12 +3,12 @@ import android.Manifest;import android.app.*;import android.content.*;import and
 import java.io.*;import java.text.SimpleDateFormat;import java.util.*;import java.util.zip.*;import java.net.*;import android.media.*;
 public class MainActivity extends Activity{
  BoardView board;TextView titleView,statusView,pageView;LinearLayout topBar,toolBar,primaryBar,homePanel,titleRow,shell,column,pageNav;FrameLayout root,boardFrame;boolean fullScreenWriting=true,autoHideOverlays=true,landscapeOnly=true;Runnable overlayRestore;HorizontalScrollView topScroll,toolScroll;Button colourBtn,moreBtn;java.util.HashMap<String,Button> toolBtns=new java.util.HashMap<>();String currentTool="pen";boolean moreTools=false;TextView pageNavLabel;
- boolean dark=true,live=false,focusMode=false,studentView=false,laptopMode=false,cleanRec=false,recPortrait=false;LinearLayout cleanBar;Button cleanEdge;Button studentExitBtn;TextView studentPageChip;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
+ boolean dark=true,live=false,focusMode=false,studentView=false,laptopMode=false,cleanRec=false,recPortrait=false;LinearLayout cleanBar,scrollControls;Button cleanEdge,scrollDownBtn,scrollUpBtn;Button studentExitBtn;TextView studentPageChip;Button focusExitBtn;Handler handler=new Handler(Looper.getMainLooper());Runnable autosave;
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=23;static final String VERSION_NAME="3.9";
+ static final int VERSION_CODE=24;static final String VERSION_NAME="4.0";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
  int recordQuality=1080,recAspect=0;boolean recBoardDirect=true;BoardRecorder boardRec;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO,recCompression=RecorderLogic.COMP_EFFICIENT;
@@ -111,6 +111,17 @@ public class MainActivity extends Activity{
   liveOverlayBtn(pageNav,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.selected=null;board.selection.clear();board.invalidate();updateLabels();scheduleSave();}});
   liveOverlayBtn(pageNav,"+ Page",v->{board.pushUndo();board.lesson.pages.add(board.lesson.current+1,new Page());board.lesson.current++;board.selected=null;board.selection.clear();setTool("pen");board.invalidate();updateLabels();scheduleSave();toast("New page — write");});
   FrameLayout.LayoutParams plp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);plp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(pageNav,plp);
+  // v4.0 OBVIOUS continuous-board controls: always on the right edge in
+  // Preparation and Clean Recording. Scroll Down is unlimited — finish the
+  // first/second part, tap Scroll Down, keep writing below without a new
+  // page. Scroll Up returns to previous steps. Board-direct recording never
+  // captures these controls.
+  scrollControls=new LinearLayout(this);scrollControls.setOrientation(LinearLayout.VERTICAL);scrollControls.setGravity(Gravity.CENTER);
+  scrollControls.setBackground(chip(Color.argb(225,7,26,53)));scrollControls.setPadding(dp(4),dp(4),dp(4),dp(4));
+  scrollUpBtn=liveOverlayBtn(scrollControls,"↑ Scroll Up",v->scrollBoard(-1));
+  scrollDownBtn=liveOverlayBtn(scrollControls,"↓ Scroll Down",v->scrollBoard(1));
+  liveOverlayBtn(scrollControls,"Top",v->{board.scrollBoardTop();refreshScrollControls();});
+  FrameLayout.LayoutParams sclp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_VERTICAL|Gravity.END);sclp.setMargins(dp(6),dp(6),dp(6),dp(6));boardFrame.addView(scrollControls,sclp);
   // v3.2 Student View: only a tiny Show chip + discreet page label remain on the shared screen.
   studentExitBtn=new Button(this);studentExitBtn.setText("Show controls");studentExitBtn.setAllCaps(false);studentExitBtn.setTextSize(11);studentExitBtn.setTextColor(Color.WHITE);studentExitBtn.setBackground(chip(Color.argb(150,13,27,48)));studentExitBtn.setPadding(dp(10),0,dp(10),0);studentExitBtn.setVisibility(View.GONE);studentExitBtn.setContentDescription("Exit student view and show controls");studentExitBtn.setOnClickListener(v->setStudentView(false));
   FrameLayout.LayoutParams selp=new FrameLayout.LayoutParams(-2,dp(36),Gravity.TOP|Gravity.END);selp.setMargins(dp(6),dp(6),dp(6),dp(6));boardFrame.addView(studentExitBtn,selp);
@@ -122,7 +133,7 @@ public class MainActivity extends Activity{
   liveOverlayBtn(cleanBar,"Pen",v->setTool("pen"));liveOverlayBtn(cleanBar,"Eraser",v->setTool("eraser"));liveOverlayBtn(cleanBar,"Undo",v->{board.undo();updateLabels();});
   liveOverlayBtn(cleanBar,"◀",v->{if(board.lesson.current>0){board.lesson.current--;board.invalidate();updateLabels();scheduleSave();}});
   liveOverlayBtn(cleanBar,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
-  liveOverlayBtn(cleanBar,"+ Board",v->addBoardPage());liveOverlayBtn(cleanBar,"⇅ Scroll",v->toggleContinuous());liveOverlayBtn(cleanBar,"Reveal ▶",v->revealNext());liveOverlayBtn(cleanBar,"Pause/Resume",v->{if(BoardRecorder.recording){if(BoardRecorder.paused)boardRec.resume();else boardRec.pause();}else serviceAction(RecordingService.paused?"RESUME":"PAUSE");});
+  liveOverlayBtn(cleanBar,"+ Board",v->addBoardPage());liveOverlayBtn(cleanBar,"↓ Scroll Down",v->scrollBoard(1));liveOverlayBtn(cleanBar,"↑ Scroll Up",v->scrollBoard(-1));liveOverlayBtn(cleanBar,"⇅ Scroll ON/OFF",v->toggleContinuous());liveOverlayBtn(cleanBar,"Reveal ▶",v->revealNext());liveOverlayBtn(cleanBar,"Pause/Resume",v->{if(BoardRecorder.recording){if(BoardRecorder.paused)boardRec.resume();else boardRec.pause();}else serviceAction(RecordingService.paused?"RESUME":"PAUSE");});
   liveOverlayBtn(cleanBar,"Stop & save",v->{if(BoardRecorder.recording){boardRec.stop();}else{serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);}});
   liveOverlayBtn(cleanBar,"Hide",v->{cleanBar.setVisibility(View.GONE);if(cleanRec)cleanEdge.setVisibility(View.VISIBLE);});
   FrameLayout.LayoutParams cblp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);cblp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(cleanBar,cblp);
@@ -261,10 +272,10 @@ public class MainActivity extends Activity{
  void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
  void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
  void applyChrome(){
-  if(cleanRec){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);if(timerView!=null)timerView.setVisibility(View.GONE);if(cleanEdge!=null&&cleanBar.getVisibility()!=View.VISIBLE)cleanEdge.setVisibility(View.VISIBLE);return;}
+  if(cleanRec){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);if(timerView!=null)timerView.setVisibility(View.GONE);if(scrollControls!=null)scrollControls.setVisibility(View.VISIBLE);if(cleanEdge!=null&&cleanBar.getVisibility()!=View.VISIBLE)cleanEdge.setVisibility(View.VISIBLE);return;}
   if(cleanEdge!=null)cleanEdge.setVisibility(View.GONE);if(cleanBar!=null)cleanBar.setVisibility(View.GONE);
-  if(studentView){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.VISIBLE);if(studentPageChip!=null)studentPageChip.setVisibility(View.VISIBLE);return;}
-  if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);
+  if(studentView){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(scrollControls!=null)scrollControls.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.VISIBLE);if(studentPageChip!=null)studentPageChip.setVisibility(View.VISIBLE);return;}
+  if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);if(scrollControls!=null)scrollControls.setVisibility(View.VISIBLE);
   if(primaryBar!=null)primaryBar.setVisibility(View.VISIBLE);
   int vis=moreTools?View.VISIBLE:View.GONE;
   if(topScroll!=null)topScroll.setVisibility(vis);
@@ -278,9 +289,9 @@ public class MainActivity extends Activity{
   if(overlayRestore!=null)handler.removeCallbacks(overlayRestore);
   if(active){
    if(moreTools){moreTools=false;applyChrome();} // writing collapses extra chrome: canvas maximises
-   if(autoHideOverlays){if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null&&live)liveNav.setVisibility(View.GONE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.GONE);}
+   if(autoHideOverlays){if(scrollControls!=null&&!cleanRec)scrollControls.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null&&live)liveNav.setVisibility(View.GONE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.GONE);}
   }else if(autoHideOverlays){
-   overlayRestore=()->{if(studentView)return;if(pageNav!=null)pageNav.setVisibility(View.VISIBLE);if(liveNav!=null&&live)liveNav.setVisibility(View.VISIBLE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.VISIBLE);};
+   overlayRestore=()->{if(studentView)return;if(scrollControls!=null)scrollControls.setVisibility(View.VISIBLE);if(pageNav!=null)pageNav.setVisibility(View.VISIBLE);if(liveNav!=null&&live)liveNav.setVisibility(View.VISIBLE);if(focusExitBtn!=null&&focusMode)focusExitBtn.setVisibility(View.VISIBLE);};
    handler.postDelayed(overlayRestore,900);
   }
  }
@@ -404,7 +415,7 @@ public class MainActivity extends Activity{
  void pagesDialog(){
   Page cur=board.page();
   String[] acts={"Add page","Duplicate page","Delete page","Move page left","Move page right","Go to page…","Page thumbnails",
-   (cur.bookmark?"Remove bookmark ★":"Bookmark this page ★"),"Rename page…","Rotate page 90°","Search text in lesson…","Export selected pages as PDF…","Continuous scrolling board: ON/OFF (finger scrolls, pen writes)"};
+   (cur.bookmark?"Remove bookmark ★":"Bookmark this page ★"),"Rename page…","Rotate page 90°","Search text in lesson…","Export selected pages as PDF…","↓ Scroll Down / ↑ Scroll Up continuous board: ON/OFF"};
   new AlertDialog.Builder(this).setTitle("Pages: "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+(cur.name.isEmpty()?"":" — "+cur.name)).setItems(acts,(d,w)->{
    if(w==6){thumbnailsDialog();return;}
    if(w==10){searchLessonDialog();return;}
@@ -1204,11 +1215,21 @@ public class MainActivity extends Activity{
   board.selected=null;board.selection.clear();board.revealCount=-1;board.resetView();setTool("pen");
   updateLabels();scheduleSave();toast("New board "+(board.lesson.current+1)+" / "+board.lesson.pages.size()+" — write");
  }
+ void scrollBoard(int direction){
+  board.scrollBoard(direction);
+  prefs().edit().putBoolean("continuousScroll",true).apply();
+  refreshScrollControls();
+  toast(direction>0?"Scroll Down — keep writing below. Tap again to go further down":"Scroll Up — previous steps");
+ }
+ void refreshScrollControls(){
+  if(scrollDownBtn!=null)scrollDownBtn.setText(board.continuousScroll?"↓ Scroll Down":"↓ Scroll Down");
+  if(scrollUpBtn!=null)scrollUpBtn.setText("↑ Scroll Up");
+ }
  void toggleContinuous(){
   board.continuousScroll=!board.continuousScroll;
   prefs().edit().putBoolean("continuousScroll",board.continuousScroll).apply();
-  toast(board.continuousScroll?"Continuous board ON — finger scrolls down/up, pen writes. Writing near bottom auto-scrolls":"Page mode — finger writes, use + Board for a new page");
-  board.invalidate();
+  toast(board.continuousScroll?"Continuous board ON — use ↓ Scroll Down / ↑ Scroll Up, finger scrolls, pen writes":"Page mode — finger writes, use + Board for a new page or ↓ Scroll Down for continuous board");
+  refreshScrollControls();board.invalidate();
  }
  void revealNext(){
   int total=board.page().objs.size();
@@ -1227,7 +1248,7 @@ public class MainActivity extends Activity{
  }
  void enterCleanRec(){cleanRec=true;moreTools=false;board.selected=null;board.selection.clear();setRequestedOrientation((recAspect==1||recAspect==3)?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);applyChrome();applyImmersive();board.invalidate();}
  void exitCleanRec(){cleanRec=false;applyOrientationRequest();applyOrientationLayout();applyChrome();applyImmersive();}
- void preparationDialog(){String[] a={"Preview exactly what students see (clean board)","Pages — add / reorder / duplicate","Templates — title, worked example, practice, summary","Check microphone — record a short voice note","Start CLEAN recording"};new AlertDialog.Builder(this).setTitle("Preparation Mode").setMessage("Prepare every page first. In Clean Recording, all controls hide so they do not obstruct writing or appear in the video. Tap the top-right corner during recording for Pen/Eraser, pages, Pause/Resume and Stop; controls auto-hide after 6 seconds.").setItems(a,(d,w)->{if(w==0)setStudentView(true);else if(w==1)pagesDialog();else if(w==2)templatesDialog();else if(w==3)voiceDialog();else requestRecord();}).setNegativeButton("Close",null).show();}
+ void preparationDialog(){String[] a={"Preview exactly what students see (clean board)","↓ Scroll Down — continue below without a new page","↑ Scroll Up — back to previous steps","Pages — add / reorder / duplicate","Templates — title, worked example, practice, summary","Check microphone — record a short voice note","Start CLEAN recording"};new AlertDialog.Builder(this).setTitle("Preparation Mode").setMessage("Prepare every page first. Use ↓ Scroll Down on the right edge to keep writing below without a new page, and ↑ Scroll Up to return to previous steps. In Clean Recording, board-direct video never captures controls. Tap the top-right corner during recording for Pen/Eraser, pages, Pause/Resume and Stop.").setItems(a,(d,w)->{if(w==0)setStudentView(true);else if(w==1)scrollBoard(1);else if(w==2)scrollBoard(-1);else if(w==3)pagesDialog();else if(w==4)templatesDialog();else if(w==5)voiceDialog();else requestRecord();}).setNegativeButton("Close",null).show();}
  void setStudentView(boolean on){
   studentView=on;showHome(false);
   if(on){moreTools=false;board.selected=null;board.selection.clear();board.invalidate();}

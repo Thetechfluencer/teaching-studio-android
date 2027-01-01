@@ -336,4 +336,22 @@ class StudioTools{
   if(base.isEmpty())base="Teaching-Studio";if(base.length()>60)base=base.substring(0,60).replaceAll("-+$","");
   return base+"-"+clean(suffix,"lesson").replaceAll("[^A-Za-z0-9]+","-");
  }
+
+ // v4.0 continuous board scroll: down is unlimited, up stops at board top.
+ static float scrollBoardOffsetY(float offY,float viewHeight,int direction){
+  float h=Math.max(1f,viewHeight);float step=h*0.82f;
+  if(direction>0)return offY-step; // Scroll Down: reveal fresh board below, no limit
+  if(direction<0)return Math.min(40f,offY+step); // Scroll Up: back to previous steps/top
+  return offY;
+ }
+ static float fingerScrollOffsetY(float offY,float dy){return Math.min(40f,offY+dy);}
+ static float autoScrollOffsetY(float offY,float viewHeight,float touchY){
+  float h=Math.max(1f,viewHeight);
+  if(touchY>h*0.88f)return offY-h*0.35f;
+  if(touchY<h*0.06f)return Math.min(40f,offY+h*0.25f);
+  return offY;
+ }
+ static int boardScrollScreens(float offY,float viewHeight){
+  float h=Math.max(1f,viewHeight);return Math.max(0,Math.round((40f-offY)/(h*0.82f)));
+ }
 }

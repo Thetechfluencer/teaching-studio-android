@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "3.9",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v3.9.apk.b64",
-  "sha256": "fb0739cf2e47d639cfae74ec7727babd30d6c32eb775f58becdc07c40279637c",
-  "notes": "v3.9 Board-Direct Clean Recording: only the board is recorded, controls never appear. Formats 16:9/9:16/1:1/4:5, + Board new page, continuous scrolling board (finger scrolls, pen writes), step-by-step reveal, lesson search. Screen recording kept for Meet. 195 tests passed."
+  "versionCode": 24,
+  "versionName": "4.0",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.0.apk.b64",
+  "sha256": "2ab06a4ded171ee5c604d41025ef939972cd0f65e7760366e62ae178c75c6893",
+  "notes": "v4.0 Obvious unlimited Scroll Down/Scroll Up continuous board on right edge in Preparation and Clean Recording. Finish first/second part, tap Scroll Down, keep writing below without a new page; Scroll Up returns to previous steps. Finger scrolls, pen writes, auto-scroll near bottom. 203 tests passed."
 }

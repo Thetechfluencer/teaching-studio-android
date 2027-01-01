@@ -282,6 +282,16 @@ public class TestMain{
   int[] a45=RecorderLogic.aspectSize(3,720);check("aspect 4:5 720 = 720x900",a45[0]==720&&a45[1]==900);
   int[] a1080=RecorderLogic.aspectSize(0,1080);check("aspect 16:9 1080 = 1920x1080",a1080[0]==1920&&a1080[1]==1080);
   check("aspect labels",RecorderLogic.aspectLabel(1).contains("9:16")&&RecorderLogic.aspectLabel(3).contains("4:5"));
+  // v4.0 unlimited Scroll Down / Scroll Up
+  float off=40;for(int i=0;i<100;i++)off=StudioTools.scrollBoardOffsetY(off,800,1);
+  check("scroll down unlimited 100 screens",off<40-100*800*0.8f);
+  check("scroll up one screen",StudioTools.scrollBoardOffsetY(off,800,-1)>off);
+  check("scroll up stops at top",StudioTools.scrollBoardOffsetY(40,800,-1)==40);
+  check("finger scroll down unlimited",StudioTools.fingerScrollOffsetY(-100000,-500)==-100500);
+  check("finger scroll up clamps top",StudioTools.fingerScrollOffsetY(0,500)==40);
+  check("auto-scroll near bottom",StudioTools.autoScrollOffsetY(40,800,760)<40);
+  check("auto-scroll middle unchanged",StudioTools.autoScrollOffsetY(-500,800,400)==-500);
+  check("scroll screens count",StudioTools.boardScrollScreens(40-656,800)==1);
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

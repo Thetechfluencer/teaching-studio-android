@@ -33,6 +33,15 @@ class BoardView extends View{
  Page page(){return lesson.pages.get(lesson.current);}
  void setLesson(Lesson l){lesson=l;selected=null;selection.clear();undoStack.clear();redoStack.clear();resetView();invalidate();}
  void resetView(){scale=1;offX=40;offY=40;invalidate();}
+ // v4.0 obvious unlimited continuous board: Scroll Down keeps going as far as
+ // Praise wants (no new page needed); Scroll Up returns to previous steps.
+ void scrollBoard(int direction){
+  continuousScroll=true;
+  offY=StudioTools.scrollBoardOffsetY(offY,getHeight(),direction);
+  invalidate();
+  if(listener!=null)listener.status(direction>0?"Scrolled DOWN — keep writing below (screen "+(StudioTools.boardScrollScreens(offY,getHeight())+1)+"). Scroll Up returns to previous steps.":"Scrolled UP — previous steps (screen "+(StudioTools.boardScrollScreens(offY,getHeight())+1)+")");
+ }
+ void scrollBoardTop(){continuousScroll=true;offY=40;invalidate();if(listener!=null)listener.status("Back to top of board");}
  void largeWritingView(float s){scale=Math.max(1.0f,Math.min(2.0f,s));offX=24;offY=24;invalidate();}
  void fit(){scale=Math.min(getWidth()/1100f,getHeight()/800f);if(scale<=0)scale=1;offX=20;offY=20;invalidate();}
  float wx(float sx){return (sx-offX)/scale;}float wy(float sy){return (sy-offY)/scale;}
@@ -451,7 +460,7 @@ class BoardView extends View{
   // the pen/stylus still writes. Page mode keeps finger writing.
   if(continuousScroll&&!stylus&&e.getPointerCount()<2){
    if(action==MotionEvent.ACTION_DOWN){navigating=true;lastX=sx;lastY=sy;}
-   else if(action==MotionEvent.ACTION_MOVE&&navigating){offY+=sy-lastY;lastX=sx;lastY=sy;invalidate();}
+   else if(action==MotionEvent.ACTION_MOVE&&navigating){offY=StudioTools.fingerScrollOffsetY(offY,sy-lastY);lastX=sx;lastY=sy;invalidate();}
    else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)navigating=false;
    return true;
   }
@@ -505,7 +514,7 @@ class BoardView extends View{
      float hx=wx(hsx),hy=wy(hsy),ht=tilt;try{ht=e.getHistoricalAxisValue(MotionEvent.AXIS_TILT,i);}catch(Exception ex){}
      addInk(hx,hy,e.getHistoricalPressure(i),ht,false);}
    addInk(x,y,pressure,tilt,false);
-   if(continuousScroll){if(sy>getHeight()*0.92f)offY-=getHeight()*0.25f;else if(sy<getHeight()*0.06f&&offY<40)offY=Math.min(40,offY+getHeight()*0.25f);}
+   if(continuousScroll)offY=StudioTools.autoScrollOffsetY(offY,getHeight(),sy);
    invalidate();}
   }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
    if(gt.equals("lasso")&&lasso!=null){
