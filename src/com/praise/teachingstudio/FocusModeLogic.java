@@ -3,6 +3,10 @@ package com.praise.teachingstudio;
 // android.app.NotificationManager interruption filters so this class is
 // unit-testable on the JVM without Android.
 public class FocusModeLogic{
+ // android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS:
+ // opens Android's Do Not Disturb access list where Teaching Studio is
+ // turned ON once. Kept as a constant so the exact action is unit-tested.
+ public static final String DND_ACCESS_SETTINGS_ACTION="android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS";
  public static final int FILTER_UNKNOWN=0;
  public static final int FILTER_ALL=1;      // DND off
  public static final int FILTER_PRIORITY=2; // priority only (emergency bypass)

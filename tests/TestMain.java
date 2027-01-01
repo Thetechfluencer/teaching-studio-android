@@ -317,6 +317,8 @@ public class TestMain{
   check("call screening rejects while teaching",FocusModeLogic.shouldRejectCall(true,false));
   check("call screening allows with bypass",!FocusModeLogic.shouldRejectCall(true,true));
   check("call screening allows when not teaching",!FocusModeLogic.shouldRejectCall(false,false));
+  // v4.3: exact Android DND-access settings action; no board chip.
+  check("focus DND settings action exact",FocusModeLogic.DND_ACCESS_SETTINGS_ACTION.equals("android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS"));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

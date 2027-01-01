@@ -8,10 +8,10 @@ public class MainActivity extends Activity{
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
  static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17,REQ_CALL_SCREENING=18;
- static final int VERSION_CODE=26;static final String VERSION_NAME="4.2";
+ static final int VERSION_CODE=27;static final String VERSION_NAME="4.3";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
- boolean teachFocusEnabled=true,teachFocusEmergency=false,teachFocusActive=false;int focusPrevFilter=0,focusAppliedFilter=0;Button focusBtn,focusCleanBtn;TextView focusChip;
+ boolean teachFocusEnabled=true,teachFocusEmergency=false,teachFocusActive=false,focusPromptBypassOnce=false;int focusPrevFilter=0,focusAppliedFilter=0;Button focusBtn;
  int recordQuality=1080,recAspect=0;boolean recBoardDirect=true;BoardRecorder boardRec;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO,recCompression=RecorderLogic.COMP_EFFICIENT;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -101,8 +101,6 @@ public class MainActivity extends Activity{
   timerView.setOnClickListener(v->timerDialog());timerView.setContentDescription("Lesson timer. Tap for timer options.");
   liveChip=new TextView(this);liveChip.setText("● LIVE — sharing ready");liveChip.setTextSize(14);liveChip.setTypeface(Typeface.DEFAULT_BOLD);liveChip.setTextColor(Color.WHITE);liveChip.setBackground(chip(Color.rgb(198,40,40)));liveChip.setPadding(dp(12),dp(6),dp(12),dp(6));liveChip.setVisibility(View.GONE);liveChip.setContentDescription("Live teaching mode is on");
   FrameLayout.LayoutParams llp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);llp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveChip,llp);
-  focusChip=new TextView(this);focusChip.setTextSize(11);focusChip.setTypeface(Typeface.DEFAULT_BOLD);focusChip.setTextColor(Color.WHITE);focusChip.setBackground(chip(Color.argb(200,0,105,92)));focusChip.setPadding(dp(8),dp(3),dp(8),dp(3));focusChip.setVisibility(View.GONE);focusChip.setContentDescription("Teaching Focus Do Not Disturb status");focusChip.setOnClickListener(v->teachFocusDialog());
-  FrameLayout.LayoutParams fclp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);fclp.setMargins(dp(8),dp(44),dp(8),dp(8));boardFrame.addView(focusChip,fclp);
   liveNav=new LinearLayout(this);liveNav.setOrientation(LinearLayout.VERTICAL);liveNav.setVisibility(View.GONE);liveNav.setBackground(chip(Color.argb(225,13,27,48)));liveNav.setPadding(dp(6),dp(6),dp(6),dp(6));
   LinearLayout liveRow1=new LinearLayout(this);liveRow1.setOrientation(LinearLayout.HORIZONTAL);liveNav.addView(liveRow1);
   LinearLayout liveRow2=new LinearLayout(this);liveRow2.setOrientation(LinearLayout.HORIZONTAL);liveRow2.setGravity(Gravity.CENTER_VERTICAL);liveNav.addView(liveRow2);
@@ -146,7 +144,6 @@ public class MainActivity extends Activity{
   liveOverlayBtn(cleanBar,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
   liveOverlayBtn(cleanBar,"Redo",v->{board.redo();updateLabels();});liveOverlayBtn(cleanBar,"+ Board",v->addBoardPage());liveOverlayBtn(cleanBar,"Reveal ▶",v->revealNext());liveOverlayBtn(cleanBar,"Pause/Resume",v->{if(BoardRecorder.recording){if(BoardRecorder.paused)boardRec.resume();else boardRec.pause();}else serviceAction(RecordingService.paused?"RESUME":"PAUSE");});
   liveOverlayBtn(cleanBar,"Stop & save",v->{if(BoardRecorder.recording){boardRec.stop();}else{serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);}});
-  focusCleanBtn=liveOverlayBtn(cleanBar,"Focus",v->teachFocusDialog());
   liveOverlayBtn(cleanBar,"Hide",v->{cleanBar.setVisibility(View.GONE);if(cleanRec)cleanEdge.setVisibility(View.VISIBLE);});
   FrameLayout.LayoutParams cblp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);cblp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(cleanBar,cblp);
   buildBars();buildHome();setContentView(root);applyTheme();
@@ -730,7 +727,9 @@ public class MainActivity extends Activity{
    .setNegativeButton("Cancel",null).show();
  }
  
- // ---- Teaching Focus (Do Not Disturb) v4.2 ----
+ // ---- Teaching Focus (Do Not Disturb) v4.3 ----
+ // No Focus chip or button overlays the board or clean recording.
+ // Permission lives only in Menu (top bar), Settings and Recording Studio.
  // While teaching/recording: DND total silence (or priority-only with
  // emergency bypass), immersive fullscreen, screen kept awake. Previous
  // DND mode is restored afterwards. One-time permission in Android
@@ -783,17 +782,31 @@ public class MainActivity extends Activity{
  void refreshFocusUi(){
   String st=FocusModeLogic.statusLabel(teachFocusEnabled,teachFocusActive,focusPermissionGranted(),teachFocusEmergency);
   if(focusBtn!=null)focusBtn.setText(teachFocusActive?"Focus DND: ACTIVE":teachFocusEnabled?(focusPermissionGranted()?"Focus DND: ON":"Focus DND: allow"):"Focus DND: OFF");
-  if(focusCleanBtn!=null)focusCleanBtn.setText(teachFocusActive?"Focus: ACTIVE":teachFocusEnabled?"Focus: ON":"Focus: OFF");
-  if(focusChip!=null){
-   boolean show=(teachFocusActive||(teachFocusEnabled&&!focusPermissionGranted()))&&!cleanRec;
-   focusChip.setVisibility(show?View.VISIBLE:View.GONE);
-   focusChip.setText(teachFocusActive?(teachFocusEmergency?"Focus DND ACTIVE — emergency bypass":"Focus DND ACTIVE — total silence"):"Focus DND — tap to allow permission");
-  }
+ }
+ boolean openDndAccessSettings(){
+  // Correct Android intent for the Do Not Disturb access list
+  // (Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS). Verify a
+  // handler exists before starting it; some phones hide the list, so
+  // fall back to this app's system settings page with exact directions
+  // instead of silently doing nothing when tapped.
+  Intent i=new Intent(FocusModeLogic.DND_ACCESS_SETTINGS_ACTION);
+  try{
+   if(i.resolveActivity(getPackageManager())!=null){startActivity(i);return true;}
+  }catch(Exception ignored){}
+  try{
+   Intent app=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));
+   if(app.resolveActivity(getPackageManager())!=null){
+    toast("In Settings open Notifications → Do Not Disturb access → turn ON Teaching Studio");
+    startActivity(app);return true;
+   }
+  }catch(Exception ignored){}
+  toast("Open Settings → Notifications → Do Not Disturb access → turn ON Teaching Studio");
+  return false;
  }
  void teachFocusPermissionDialog(Runnable after){
   new AlertDialog.Builder(this).setTitle("Teaching Focus — one-time permission")
-   .setMessage("So no call, notification or popup obstructs your board while you teach or record, Teaching Studio needs Android's Do Not Disturb access. This is granted once.\n\nTap Open settings, turn ON Teaching Studio, then come back. After that, Focus turns on automatically when you record or teach, and your previous mode is restored when you finish. You will not set anything each time.")
-   .setPositiveButton("Open settings",(d,w)->{try{startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));}catch(Exception e){toast("Open Settings → Notifications → Do Not Disturb access → Teaching Studio");}})
+   .setMessage("So no call, notification or popup obstructs your board while you teach or record, Teaching Studio needs Android's Do Not Disturb access. This is granted once.\n\nTap Allow in Settings. Android will open the Do Not Disturb access list: turn ON Teaching Studio, then come back. After that, Focus turns on automatically when you record or teach, and your previous mode is restored when you finish. You will not set anything each time.\n\nThis permission is only in Menu, Settings and Recording Studio — nothing for Focus will overlay your board.")
+   .setPositiveButton("Allow in Settings",(d,w)->openDndAccessSettings())
    .setNeutralButton(after!=null?"Continue without Focus":"Not now",(d,w)->{if(after!=null)after.run();})
    .setNegativeButton("Cancel",null).show();
  }
@@ -823,7 +836,7 @@ public class MainActivity extends Activity{
      if(!teachFocusEnabled)stopTeachingFocus(true);
      else if(cleanRec||live||studentView||focusMode)startTeachingFocus();
      refreshFocusUi();toast(teachFocusEnabled?"Teaching Focus ON":"Teaching Focus OFF");}
-   else if(w==1){if(!perm)teachFocusPermissionDialog(null);else toast("Permission already granted");}
+   else if(w==1){if(!perm)openDndAccessSettings();else toast("Permission already granted");}
    else if(w==2){teachFocusEmergency=!teachFocusEmergency;prefs().edit().putBoolean("teachFocusEmergency",teachFocusEmergency).apply();
      if(teachFocusActive){stopTeachingFocus(true);startTeachingFocus();}
      refreshFocusUi();toast(teachFocusEmergency?"Emergency bypass ON — starred/repeat callers can reach you":"Emergency bypass OFF — total silence while teaching");}
@@ -839,7 +852,7 @@ public class MainActivity extends Activity{
    }
    else{if(teachFocusActive){stopTeachingFocus(true);toast("Focus ended — previous mode restored");}
      else if(!teachFocusEnabled)toast("Turn Teaching Focus ON first");
-     else if(!perm)teachFocusPermissionDialog(null);
+     else if(!perm)openDndAccessSettings();
      else{startTeachingFocus();toast("Focus ACTIVE — total silence. End it from Focus DND");}}
   }).setNegativeButton("Close",null).show();
  }
@@ -1292,7 +1305,7 @@ public class MainActivity extends Activity{
  void serviceAction(String a){Intent i=new Intent(this,RecordingService.class);i.setAction(a);startService(i);}
  void requestRecord(){
   if(RecordingService.recording||RecordingService.countingDown){toast("Already recording");return;}
-  if(teachFocusEnabled&&!focusPermissionGranted()&&!prefs().getBoolean("teachFocusAsked",false)){prefs().edit().putBoolean("teachFocusAsked",true).apply();teachFocusPermissionDialog(()->requestRecord());return;}
+  if(teachFocusEnabled&&!focusPermissionGranted()&&!focusPromptBypassOnce){teachFocusPermissionDialog(()->{focusPromptBypassOnce=true;requestRecord();});return;}focusPromptBypassOnce=false;
   if(!RecorderLogic.canStart(getFilesDir().getFreeSpace())){
    new AlertDialog.Builder(this).setTitle("Storage almost full").setMessage("Only "+RecorderLogic.fmtSize(getFilesDir().getFreeSpace())+" free. Free some space first so your lesson recording is not cut short.").setPositiveButton("OK",null).show();return;}
   ArrayList<String> perms=new ArrayList<>();
@@ -1619,6 +1632,7 @@ public class MainActivity extends Activity{
    "Laptop mode — clean student view, large board",
    "Student view — hide all controls: "+(studentView?"On":"Off"),
    "Help & guides (offline)",
+   FocusModeLogic.statusLabel(teachFocusEnabled,teachFocusActive,focusPermissionGranted(),teachFocusEmergency)+" — allow Do Not Disturb access (once)",
    "About & limitations"};
   new AlertDialog.Builder(this).setTitle("Settings").setItems(acts,(d,w)->{
    switch(w){
@@ -1654,6 +1668,7 @@ public class MainActivity extends Activity{
     case 27:laptopModeDialog();break;
     case 28:setStudentView(!studentView);break;
     case 29:helpDialog();break;
+    case 30:teachFocusDialog();break;
     default:new AlertDialog.Builder(this).setTitle("About").setMessage("Teaching Studio v"+VERSION_NAME+" — offline, no account, no subscription.\n\nHonest limitations:\n• Deco 640 pressure/tilt/buttons/hover depend on Android driver exposure; check Diagnostics.\n• PDF text search works only when the PDF has an extractable text layer; scanned PDFs have none.\n• PPTX imports slide text only; export slides to PDF for exact layout/images.\n• Recording captures screen + microphone; Meet/Zoom internal audio is not captured.\n• Handwriting-to-text recognition is not included (needs a large model); shape recognition is optional and you accept/reject it.\n• Google Meet: this app opens your saved link/code and cleans the board, but Android/Meet control joining and Share screen confirmation. The live overlay is inside Teaching Studio, not over Meet; participants/chat and Meet internal audio are not accessible.\n\nPhone check by Praise is final proof on Galaxy A07 + Deco 640.").setPositiveButton("OK",null).show();
    }}).show();
  }

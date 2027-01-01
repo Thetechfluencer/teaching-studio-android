@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
-  "versionName": "4.2",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.2.apk.b64",
-  "sha256": "f58e5ba74710de00065bd41d62058ec07eac902449996fc1efc102ac0ce809f1",
-  "notes": "v4.2 Teaching Focus (Do Not Disturb): while you teach or record, no calls, notifications or popups obstruct the board. Grant Do Not Disturb access once when asked; after that Focus turns on automatically and your previous mode is restored when you finish. Emergency bypass and optional extra call blocking in Focus DND. 226 tests passed."
+  "versionCode": 27,
+  "versionName": "4.3",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.3.apk.b64",
+  "sha256": "f6d79364c8dd994c861b65561125826617264465e2e7f2898bdb66c51997601a",
+  "notes": "v4.3 Focus DND fix: the Focus chip is removed from the board completely and no Focus button overlays clean recording. Permission is only in Menu (Focus DND), Settings and Recording Studio. Allow opens Android's Do Not Disturb access list directly (verified intent), with a fallback to app settings and exact directions if a phone hides the list. Writing, slim slider and lessons preserved. 227 tests passed."
 }
