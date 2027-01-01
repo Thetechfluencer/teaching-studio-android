@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "4.1",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.1.apk.b64",
-  "sha256": "b1b621be1a725fb4ab6744e50b63817bc82be2f094b075b3bb1f577dd8a8758d",
-  "notes": "v4.1 URGENT writing fix: finger and Deco pen always write again in page and long-board mode. Big Scroll Up/Down/Top buttons replaced by a very slim side slider with a small round thumb - drag down to keep going down the board without a new page, drag up for previous steps, long-press for top. 214 tests passed."
+  "versionCode": 26,
+  "versionName": "4.2",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.2.apk.b64",
+  "sha256": "f58e5ba74710de00065bd41d62058ec07eac902449996fc1efc102ac0ce809f1",
+  "notes": "v4.2 Teaching Focus (Do Not Disturb): while you teach or record, no calls, notifications or popups obstruct the board. Grant Do Not Disturb access once when asked; after that Focus turns on automatically and your previous mode is restored when you finish. Emergency bypass and optional extra call blocking in Focus DND. 226 tests passed."
 }

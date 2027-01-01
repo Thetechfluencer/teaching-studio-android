@@ -304,6 +304,19 @@ public class TestMain{
   check("finger writes after stylus lifted",StudioTools.fingerMayWrite(false,false,true));
   check("palm finger blocked only while stylus down",!StudioTools.fingerMayWrite(false,true,true));
   check("stylus-only explicit blocks finger",!StudioTools.fingerMayWrite(true,false,true));
+  // v4.2 Teaching Focus (Do Not Disturb)
+  check("focus default total silence",FocusModeLogic.targetFilter(false)==FocusModeLogic.FILTER_NONE);
+  check("focus emergency bypass priority",FocusModeLogic.targetFilter(true)==FocusModeLogic.FILTER_PRIORITY);
+  check("focus restore when unchanged",FocusModeLogic.shouldRestore(FocusModeLogic.FILTER_NONE,FocusModeLogic.FILTER_NONE));
+  check("focus no restore over manual change",!FocusModeLogic.shouldRestore(FocusModeLogic.FILTER_ALL,FocusModeLogic.FILTER_NONE));
+  check("focus no restore unknown applied",!FocusModeLogic.shouldRestore(FocusModeLogic.FILTER_NONE,FocusModeLogic.FILTER_UNKNOWN));
+  check("focus status off",FocusModeLogic.statusLabel(false,false,true,false).contains("OFF"));
+  check("focus status permission",FocusModeLogic.statusLabel(true,false,false,false).contains("permission"));
+  check("focus status active silence",FocusModeLogic.statusLabel(true,true,true,false).contains("total silence"));
+  check("focus status active bypass",FocusModeLogic.statusLabel(true,true,true,true).contains("emergency bypass"));
+  check("call screening rejects while teaching",FocusModeLogic.shouldRejectCall(true,false));
+  check("call screening allows with bypass",!FocusModeLogic.shouldRejectCall(true,true));
+  check("call screening allows when not teaching",!FocusModeLogic.shouldRejectCall(false,false));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

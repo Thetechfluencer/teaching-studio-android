@@ -13,5 +13,6 @@ OUT="$(mktemp -d)"
   src/com/praise/teachingstudio/Analysis.java \
   src/com/praise/teachingstudio/StudioTools.java \
   src/com/praise/teachingstudio/RecorderLogic.java \
+  src/com/praise/teachingstudio/FocusModeLogic.java \
   tests/TestMain.java
 "$JAVA_HOME/bin/java" -cp "$OUT" com.praise.teachingstudio.TestMain

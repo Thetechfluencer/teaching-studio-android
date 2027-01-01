@@ -7,10 +7,11 @@ public class MainActivity extends Activity{
  TextView timerView;long timerEnd=0,timerLeft=0;boolean timerRunning=false,countUp=false;long countStart=0,countElapsed=0;Runnable timerTick;
  MediaRecorder voiceRec;MediaPlayer voicePlayer;File voiceFile;boolean voiceRecording=false;
  static final String UPDATE_URL="https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/version.json";
- static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17;
- static final int VERSION_CODE=25;static final String VERSION_NAME="4.1";
+ static final int REQ_IMAGE=10,REQ_PDF=11,REQ_SLIDES=12,REQ_RECORD=13,REQ_PERM=14,REQ_IMPORT=15,REQ_VOICE_PERM=16,REQ_QUESTION_IMPORT=17,REQ_CALL_SCREENING=18;
+ static final int VERSION_CODE=26;static final String VERSION_NAME="4.2";
  TextView liveChip,livePageLabel;LinearLayout liveNav;boolean meetLaunched=false;String timerName="";Runnable recTick;boolean highContrast=false,compactBar=false,leftHanded=false;
  ArrayList<Analysis.Q> customQs=new ArrayList<>();
+ boolean teachFocusEnabled=true,teachFocusEmergency=false,teachFocusActive=false;int focusPrevFilter=0,focusAppliedFilter=0;Button focusBtn,focusCleanBtn;TextView focusChip;
  int recordQuality=1080,recAspect=0;boolean recBoardDirect=true;BoardRecorder boardRec;boolean recMic=true,recHevc=true,recFloating=false;int recFps=30,recCountdown=3,recMaxMin=0,recAudioKbps=192,recVoiceMode=RecorderLogic.VOICE_AUTO,recCompression=RecorderLogic.COMP_EFFICIENT;
  protected void onCreate(Bundle b){
   super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -41,7 +42,7 @@ public class MainActivity extends Activity{
   root.setOnApplyWindowInsetsListener((v,insets)->{int t=insets.getSystemWindowInsetTop(),bt=insets.getSystemWindowInsetBottom(),l=insets.getSystemWindowInsetLeft(),r=insets.getSystemWindowInsetRight();
    if(Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){t=Math.max(t,insets.getDisplayCutout().getSafeInsetTop());bt=Math.max(bt,insets.getDisplayCutout().getSafeInsetBottom());l=Math.max(l,insets.getDisplayCutout().getSafeInsetLeft());r=Math.max(r,insets.getDisplayCutout().getSafeInsetRight());}
    if(fullScreenWriting){t=0;bt=Math.min(bt,dp(24));}v.setPadding(l,t,r,bt);return insets;});
-  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);recCompression=prefs().getInt("recCompression",RecorderLogic.COMP_EFFICIENT);recPortrait=prefs().getBoolean("recPortrait",false);recAspect=prefs().getInt("recAspect",recPortrait?1:0);recBoardDirect=prefs().getBoolean("recBoardDirect",true);board.continuousScroll=prefs().getBoolean("continuousScroll",false);
+  dark=prefs().getBoolean("dark",true);board.color=prefs().getInt("color",Color.BLACK);board.strokeWidth=prefs().getFloat("size",5);board.grid=prefs().getFloat("grid",48);board.pressureOn=prefs().getBoolean("pressure",true);recordQuality=prefs().getInt("quality",1080);recMic=prefs().getBoolean("recMic",true);recHevc=prefs().getBoolean("recHevc",true);recFloating=prefs().getBoolean("recFloating",false);recFps=prefs().getInt("recFps",30);recCountdown=prefs().getInt("recCountdown",3);recMaxMin=prefs().getInt("recMaxMin",0);recAudioKbps=prefs().getInt("recAudioKbps",192);recVoiceMode=prefs().getInt("recVoiceMode",RecorderLogic.VOICE_AUTO);recCompression=prefs().getInt("recCompression",RecorderLogic.COMP_EFFICIENT);recPortrait=prefs().getBoolean("recPortrait",false);recAspect=prefs().getInt("recAspect",recPortrait?1:0);recBoardDirect=prefs().getBoolean("recBoardDirect",true);board.continuousScroll=prefs().getBoolean("continuousScroll",false);teachFocusEnabled=prefs().getBoolean("teachFocusEnabled",true);teachFocusEmergency=prefs().getBoolean("teachFocusEmergency",false);recoverStaleFocus();
   // v4.1 one-time writing repair: v4.0 could leave continuous mode + saved
   // tool/settings that stopped finger/Deco writing completely. Reset only
   // the writing blockers once; lessons and all other settings are kept.
@@ -100,6 +101,8 @@ public class MainActivity extends Activity{
   timerView.setOnClickListener(v->timerDialog());timerView.setContentDescription("Lesson timer. Tap for timer options.");
   liveChip=new TextView(this);liveChip.setText("● LIVE — sharing ready");liveChip.setTextSize(14);liveChip.setTypeface(Typeface.DEFAULT_BOLD);liveChip.setTextColor(Color.WHITE);liveChip.setBackground(chip(Color.rgb(198,40,40)));liveChip.setPadding(dp(12),dp(6),dp(12),dp(6));liveChip.setVisibility(View.GONE);liveChip.setContentDescription("Live teaching mode is on");
   FrameLayout.LayoutParams llp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);llp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(liveChip,llp);
+  focusChip=new TextView(this);focusChip.setTextSize(11);focusChip.setTypeface(Typeface.DEFAULT_BOLD);focusChip.setTextColor(Color.WHITE);focusChip.setBackground(chip(Color.argb(200,0,105,92)));focusChip.setPadding(dp(8),dp(3),dp(8),dp(3));focusChip.setVisibility(View.GONE);focusChip.setContentDescription("Teaching Focus Do Not Disturb status");focusChip.setOnClickListener(v->teachFocusDialog());
+  FrameLayout.LayoutParams fclp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);fclp.setMargins(dp(8),dp(44),dp(8),dp(8));boardFrame.addView(focusChip,fclp);
   liveNav=new LinearLayout(this);liveNav.setOrientation(LinearLayout.VERTICAL);liveNav.setVisibility(View.GONE);liveNav.setBackground(chip(Color.argb(225,13,27,48)));liveNav.setPadding(dp(6),dp(6),dp(6),dp(6));
   LinearLayout liveRow1=new LinearLayout(this);liveRow1.setOrientation(LinearLayout.HORIZONTAL);liveNav.addView(liveRow1);
   LinearLayout liveRow2=new LinearLayout(this);liveRow2.setOrientation(LinearLayout.HORIZONTAL);liveRow2.setGravity(Gravity.CENTER_VERTICAL);liveNav.addView(liveRow2);
@@ -143,6 +146,7 @@ public class MainActivity extends Activity{
   liveOverlayBtn(cleanBar,"▶",v->{if(board.lesson.current<board.lesson.pages.size()-1){board.lesson.current++;board.invalidate();updateLabels();scheduleSave();}});
   liveOverlayBtn(cleanBar,"Redo",v->{board.redo();updateLabels();});liveOverlayBtn(cleanBar,"+ Board",v->addBoardPage());liveOverlayBtn(cleanBar,"Reveal ▶",v->revealNext());liveOverlayBtn(cleanBar,"Pause/Resume",v->{if(BoardRecorder.recording){if(BoardRecorder.paused)boardRec.resume();else boardRec.pause();}else serviceAction(RecordingService.paused?"RESUME":"PAUSE");});
   liveOverlayBtn(cleanBar,"Stop & save",v->{if(BoardRecorder.recording){boardRec.stop();}else{serviceAction("STOP");stopRecTimer();handler.postDelayed(this::afterRecording,900);}});
+  focusCleanBtn=liveOverlayBtn(cleanBar,"Focus",v->teachFocusDialog());
   liveOverlayBtn(cleanBar,"Hide",v->{cleanBar.setVisibility(View.GONE);if(cleanRec)cleanEdge.setVisibility(View.VISIBLE);});
   FrameLayout.LayoutParams cblp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);cblp.setMargins(dp(8),dp(8),dp(8),dp(8));boardFrame.addView(cleanBar,cblp);
   buildBars();buildHome();setContentView(root);applyTheme();
@@ -173,6 +177,7 @@ public class MainActivity extends Activity{
   btn(topBar,"Slides",v->pickFile(REQ_SLIDES,"*/*"));
   btn(topBar,"Image",v->pickFile(REQ_IMAGE,"image/*"));
   btn(topBar,"Record",v->recordDialog());
+  focusBtn=btn(topBar,"Focus DND",v->teachFocusDialog());
   btn(topBar,"Laptop mode",v->laptopModeDialog());
   btn(topBar,"Student view",v->setStudentView(true));
   btn(topBar,"LIVE Meet",v->liveDialog());
@@ -280,6 +285,7 @@ public class MainActivity extends Activity{
  void quickColour(int c,String name){board.color=c;board.alpha=1;prefs().edit().putInt("color",c).apply();refreshToolButtons();setTool("pen");toast(name+" pen");}
  void quickSize(float s){board.strokeWidth=s;prefs().edit().putFloat("size",s).putFloat("penSize",s).apply();setTool("pen");toast("Pen size "+Math.round(s));}
  void applyChrome(){
+  refreshFocusUi();
   if(cleanRec){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.GONE);if(studentPageChip!=null)studentPageChip.setVisibility(View.GONE);if(timerView!=null)timerView.setVisibility(View.GONE);if(scrollSlider!=null)scrollSlider.setVisibility(View.VISIBLE);if(cleanEdge!=null&&cleanBar.getVisibility()!=View.VISIBLE)cleanEdge.setVisibility(View.VISIBLE);return;}
   if(cleanEdge!=null)cleanEdge.setVisibility(View.GONE);if(cleanBar!=null)cleanBar.setVisibility(View.GONE);
   if(studentView){if(topScroll!=null)topScroll.setVisibility(View.GONE);if(titleRow!=null)titleRow.setVisibility(View.GONE);if(statusView!=null)statusView.setVisibility(View.GONE);if(toolScroll!=null)toolScroll.setVisibility(View.GONE);if(primaryBar!=null)primaryBar.setVisibility(View.GONE);if(pageNav!=null)pageNav.setVisibility(View.GONE);if(liveNav!=null)liveNav.setVisibility(View.GONE);if(liveChip!=null)liveChip.setVisibility(View.GONE);if(focusExitBtn!=null)focusExitBtn.setVisibility(View.GONE);if(scrollSlider!=null)scrollSlider.setVisibility(View.GONE);if(studentExitBtn!=null)studentExitBtn.setVisibility(View.VISIBLE);if(studentPageChip!=null)studentPageChip.setVisibility(View.VISIBLE);return;}
@@ -305,7 +311,7 @@ public class MainActivity extends Activity{
  }
  void applyImmersive(){
   int flags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
-  if(fullScreenWriting)flags|=View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+  if(fullScreenWriting||teachFocusActive||cleanRec||live||studentView||focusMode)flags|=View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
   getWindow().getDecorView().setSystemUiVisibility(flags);
  }
  boolean isLandscape(){return getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;}
@@ -723,9 +729,124 @@ public class MainActivity extends Activity{
    }catch(Exception e){toast("Check value and units — use units from the same family");}})
    .setNegativeButton("Cancel",null).show();
  }
+ 
+ // ---- Teaching Focus (Do Not Disturb) v4.2 ----
+ // While teaching/recording: DND total silence (or priority-only with
+ // emergency bypass), immersive fullscreen, screen kept awake. Previous
+ // DND mode is restored afterwards. One-time permission in Android
+ // settings (Do Not Disturb access) is required by Android itself.
+ NotificationManager notifMgr(){return (NotificationManager)getSystemService(NOTIFICATION_SERVICE);}
+ boolean focusPermissionGranted(){try{NotificationManager nm=notifMgr();return nm!=null&&nm.isNotificationPolicyAccessGranted();}catch(Exception e){return false;}}
+ void recoverStaleFocus(){
+  // If the app was killed mid-lesson, DND may still be on from us.
+  // Restore the previous mode on next launch (unless still recording).
+  try{
+   if(!prefs().getBoolean("teachFocusActive",false))return;
+   if(RecordingService.recording||BoardRecorder.recording)return;
+   int prev=prefs().getInt("teachFocusPrev",FocusModeLogic.FILTER_ALL);
+   int applied=prefs().getInt("teachFocusApplied",FocusModeLogic.FILTER_UNKNOWN);
+   NotificationManager nm=notifMgr();
+   if(nm!=null&&focusPermissionGranted()&&FocusModeLogic.shouldRestore(nm.getCurrentInterruptionFilter(),applied))
+    nm.setInterruptionFilter(prev==FocusModeLogic.FILTER_UNKNOWN?FocusModeLogic.FILTER_ALL:prev);
+   prefs().edit().putBoolean("teachFocusActive",false).apply();
+  }catch(Exception ignored){}
+ }
+ void startTeachingFocus(){
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  if(!teachFocusEnabled||teachFocusActive){refreshFocusUi();applyImmersive();return;}
+  if(!focusPermissionGranted()){refreshFocusUi();applyImmersive();return;}
+  try{
+   NotificationManager nm=notifMgr();if(nm==null)return;
+   focusPrevFilter=nm.getCurrentInterruptionFilter();
+   focusAppliedFilter=FocusModeLogic.targetFilter(teachFocusEmergency);
+   nm.setInterruptionFilter(focusAppliedFilter);
+   teachFocusActive=true;
+   prefs().edit().putBoolean("teachFocusActive",true).putInt("teachFocusPrev",focusPrevFilter).putInt("teachFocusApplied",focusAppliedFilter).apply();
+  }catch(Exception e){teachFocusActive=false;}
+  refreshFocusUi();applyImmersive();
+ }
+ void maybeStopTeachingFocus(){
+  if(cleanRec||live||studentView||focusMode)return;
+  stopTeachingFocus(false);
+ }
+ void stopTeachingFocus(boolean force){
+  if(!teachFocusActive){refreshFocusUi();return;}
+  try{
+   NotificationManager nm=notifMgr();
+   if(nm!=null&&focusPermissionGranted()&&FocusModeLogic.shouldRestore(nm.getCurrentInterruptionFilter(),focusAppliedFilter))
+    nm.setInterruptionFilter(focusPrevFilter==FocusModeLogic.FILTER_UNKNOWN?FocusModeLogic.FILTER_ALL:focusPrevFilter);
+  }catch(Exception ignored){}
+  teachFocusActive=false;focusAppliedFilter=FocusModeLogic.FILTER_UNKNOWN;
+  prefs().edit().putBoolean("teachFocusActive",false).apply();
+  refreshFocusUi();applyImmersive();
+ }
+ void refreshFocusUi(){
+  String st=FocusModeLogic.statusLabel(teachFocusEnabled,teachFocusActive,focusPermissionGranted(),teachFocusEmergency);
+  if(focusBtn!=null)focusBtn.setText(teachFocusActive?"Focus DND: ACTIVE":teachFocusEnabled?(focusPermissionGranted()?"Focus DND: ON":"Focus DND: allow"):"Focus DND: OFF");
+  if(focusCleanBtn!=null)focusCleanBtn.setText(teachFocusActive?"Focus: ACTIVE":teachFocusEnabled?"Focus: ON":"Focus: OFF");
+  if(focusChip!=null){
+   boolean show=(teachFocusActive||(teachFocusEnabled&&!focusPermissionGranted()))&&!cleanRec;
+   focusChip.setVisibility(show?View.VISIBLE:View.GONE);
+   focusChip.setText(teachFocusActive?(teachFocusEmergency?"Focus DND ACTIVE — emergency bypass":"Focus DND ACTIVE — total silence"):"Focus DND — tap to allow permission");
+  }
+ }
+ void teachFocusPermissionDialog(Runnable after){
+  new AlertDialog.Builder(this).setTitle("Teaching Focus — one-time permission")
+   .setMessage("So no call, notification or popup obstructs your board while you teach or record, Teaching Studio needs Android's Do Not Disturb access. This is granted once.\n\nTap Open settings, turn ON Teaching Studio, then come back. After that, Focus turns on automatically when you record or teach, and your previous mode is restored when you finish. You will not set anything each time.")
+   .setPositiveButton("Open settings",(d,w)->{try{startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));}catch(Exception e){toast("Open Settings → Notifications → Do Not Disturb access → Teaching Studio");}})
+   .setNeutralButton(after!=null?"Continue without Focus":"Not now",(d,w)->{if(after!=null)after.run();})
+   .setNegativeButton("Cancel",null).show();
+ }
+ boolean callScreeningRoleHeld(){
+  try{
+   if(Build.VERSION.SDK_INT<29)return false;
+   android.app.role.RoleManager rm=(android.app.role.RoleManager)getSystemService(android.app.role.RoleManager.class);
+   return rm!=null&&rm.isRoleHeld(android.app.role.RoleManager.ROLE_CALL_SCREENING);
+  }catch(Exception e){return false;}
+ }
+ void teachFocusDialog(){
+  boolean perm=focusPermissionGranted();
+  String state=FocusModeLogic.statusLabel(teachFocusEnabled,teachFocusActive,perm,teachFocusEmergency);
+  String msg=state+"\n\nWhen ON, starting Clean Recording, Live, Student view, Laptop mode or Exam Focus automatically turns on Do Not Disturb "
+   +(teachFocusEmergency?"priority-only (your starred/repeat callers can still reach you)":"total silence (no calls, notifications or popups)")
+   +", immersive fullscreen, and keeps the screen awake. When you finish, your previous Do Not Disturb mode is restored.\n\n"
+   +(perm?"Permission: granted.":"Permission: NOT granted yet — tap Allow permission below (once).")
+   +"\n\nHonest limit: Android controls calls. Total silence is the strongest DND setting; the optional extra call blocking below can also silently reject screened calls, but Android may not screen saved contacts or emergency calls, and no app can guarantee blocking every carrier call without being your phone app.";
+  String[] acts={
+   teachFocusEnabled?"Turn Teaching Focus OFF":"Turn Teaching Focus ON",
+   perm?"Permission granted ✓":"Allow permission (once) — open settings",
+   teachFocusEmergency?"Emergency bypass: ON — tap to turn OFF (total silence)":"Emergency bypass: OFF — tap to allow starred/repeat callers",
+   callScreeningRoleHeld()?"Extra call blocking: ACTIVE ✓":"Extra call blocking (optional) — set as Caller ID & spam app",
+   teachFocusActive?"End Focus now (restore previous mode)":"Start Focus now (test)"};
+  new AlertDialog.Builder(this).setTitle("Teaching Focus (Do Not Disturb)").setMessage(msg).setItems(acts,(d,w)->{
+   if(w==0){teachFocusEnabled=!teachFocusEnabled;prefs().edit().putBoolean("teachFocusEnabled",teachFocusEnabled).apply();
+     if(!teachFocusEnabled)stopTeachingFocus(true);
+     else if(cleanRec||live||studentView||focusMode)startTeachingFocus();
+     refreshFocusUi();toast(teachFocusEnabled?"Teaching Focus ON":"Teaching Focus OFF");}
+   else if(w==1){if(!perm)teachFocusPermissionDialog(null);else toast("Permission already granted");}
+   else if(w==2){teachFocusEmergency=!teachFocusEmergency;prefs().edit().putBoolean("teachFocusEmergency",teachFocusEmergency).apply();
+     if(teachFocusActive){stopTeachingFocus(true);startTeachingFocus();}
+     refreshFocusUi();toast(teachFocusEmergency?"Emergency bypass ON — starred/repeat callers can reach you":"Emergency bypass OFF — total silence while teaching");}
+   else if(w==3){
+     if(callScreeningRoleHeld())toast("Extra call blocking already active");
+     else if(Build.VERSION.SDK_INT>=29){
+       try{android.app.role.RoleManager rm=(android.app.role.RoleManager)getSystemService(android.app.role.RoleManager.class);
+        if(rm!=null&&rm.isRoleAvailable(android.app.role.RoleManager.ROLE_CALL_SCREENING))
+         startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_CALL_SCREENING),REQ_CALL_SCREENING);
+        else toast("Call screening role not available on this phone");
+       }catch(Exception e){toast("Open Settings → Apps → Default apps → Caller ID & spam app → Teaching Studio");}
+     }else toast("Needs Android 10 or newer");
+   }
+   else{if(teachFocusActive){stopTeachingFocus(true);toast("Focus ended — previous mode restored");}
+     else if(!teachFocusEnabled)toast("Turn Teaching Focus ON first");
+     else if(!perm)teachFocusPermissionDialog(null);
+     else{startTeachingFocus();toast("Focus ACTIVE — total silence. End it from Focus DND");}}
+  }).setNegativeButton("Close",null).show();
+ }
  void setFocusMode(boolean on){
   if(on&&studentView)setStudentView(false);
   focusMode=on;showHome(false);
+  if(on)startTeachingFocus();else maybeStopTeachingFocus();
   if(on){topScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);}else applyChrome();focusExitBtn.setVisibility(on?View.VISIBLE:View.GONE);
   if(on)toast("Exam Focus Mode — Pen, Eraser, Colour, Undo, Redo and More stay visible");
  }
@@ -1028,6 +1149,7 @@ public class MainActivity extends Activity{
    :"Not recording — "+preset;
   ArrayList<String> acts=new ArrayList<>();ArrayList<String> keys=new ArrayList<>();
   if(!rec&&!cd){acts.add("Preparation Mode — prepare pages, preview clean board, check audio");keys.add("prep");acts.add("Format: "+RecorderLogic.aspectLabel(recAspect)+" — tap to change");keys.add("orient");acts.add("Recording type: "+(recBoardDirect?"BOARD-DIRECT clean (only board in video, controls never appear)":"SCREEN (whole screen, for Meet/other apps)")+" — tap to change");keys.add("rectype");acts.add("● Start CLEAN recording — controls hidden, tap top-right corner for Pause/Stop"+(recMic?" (board + microphone)":" (board only, no microphone)"));keys.add("start");}
+  acts.add(FocusModeLogic.statusLabel(teachFocusEnabled,teachFocusActive,focusPermissionGranted(),teachFocusEmergency)+" — no calls/popups while teaching, tap to change");keys.add("teachfocus");
   boolean anyPaused=RecordingService.paused||BoardRecorder.paused;
   if(rec&&!anyPaused){acts.add("❚❚ Pause");keys.add("pause");}
   if(rec&&anyPaused){acts.add("▶ Resume");keys.add("resume");}
@@ -1052,6 +1174,7 @@ public class MainActivity extends Activity{
    .setItems(acts.toArray(new String[0]),(d,w)->{
     switch(keys.get(w)){
      case "start":requestRecord();break;
+     case "teachfocus":teachFocusDialog();break;
      case "prep":preparationDialog();break;
      case "orient":{String[] o={RecorderLogic.aspectLabel(0),RecorderLogic.aspectLabel(1),RecorderLogic.aspectLabel(2),RecorderLogic.aspectLabel(3)};
        new AlertDialog.Builder(this).setTitle("Recording format").setItems(o,(dd,ww)->{recAspect=ww;recPortrait=ww==1||ww==3;prefs().edit().putInt("recAspect",recAspect).putBoolean("recPortrait",recPortrait).apply();recordDialog();}).show();break;}
@@ -1169,6 +1292,7 @@ public class MainActivity extends Activity{
  void serviceAction(String a){Intent i=new Intent(this,RecordingService.class);i.setAction(a);startService(i);}
  void requestRecord(){
   if(RecordingService.recording||RecordingService.countingDown){toast("Already recording");return;}
+  if(teachFocusEnabled&&!focusPermissionGranted()&&!prefs().getBoolean("teachFocusAsked",false)){prefs().edit().putBoolean("teachFocusAsked",true).apply();teachFocusPermissionDialog(()->requestRecord());return;}
   if(!RecorderLogic.canStart(getFilesDir().getFreeSpace())){
    new AlertDialog.Builder(this).setTitle("Storage almost full").setMessage("Only "+RecorderLogic.fmtSize(getFilesDir().getFreeSpace())+" free. Free some space first so your lesson recording is not cut short.").setPositiveButton("OK",null).show();return;}
   ArrayList<String> perms=new ArrayList<>();
@@ -1245,17 +1369,19 @@ public class MainActivity extends Activity{
  }
  void setLive(boolean on){
   live=on;
+  if(on)startTeachingFocus();else maybeStopTeachingFocus();
   if(studentView){applyChrome();}
   else if(live){topScroll.setVisibility(View.GONE);toolScroll.setVisibility(View.GONE);titleRow.setVisibility(View.GONE);statusView.setVisibility(View.GONE);liveChip.setVisibility(View.VISIBLE);liveNav.setVisibility(View.VISIBLE);}
   else{liveChip.setVisibility(View.GONE);liveNav.setVisibility(View.GONE);applyChrome();}
   if(live)liveChip.setText("● LIVE — board ready");
   showHome(false);updateLabels();
  }
- void enterCleanRec(){cleanRec=true;moreTools=false;board.selected=null;board.selection.clear();setRequestedOrientation((recAspect==1||recAspect==3)?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);applyChrome();applyImmersive();board.invalidate();}
- void exitCleanRec(){cleanRec=false;applyOrientationRequest();applyOrientationLayout();applyChrome();applyImmersive();}
+ void enterCleanRec(){cleanRec=true;startTeachingFocus();moreTools=false;board.selected=null;board.selection.clear();setRequestedOrientation((recAspect==1||recAspect==3)?ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);applyChrome();applyImmersive();board.invalidate();}
+ void exitCleanRec(){cleanRec=false;maybeStopTeachingFocus();applyOrientationRequest();applyOrientationLayout();applyChrome();applyImmersive();}
  void preparationDialog(){String[] a={"Preview exactly what students see (clean board)","Move down the board — continue below without a new page","Move up the board — back to previous steps","Pages — add / reorder / duplicate","Templates — title, worked example, practice, summary","Check microphone — record a short voice note","Start CLEAN recording"};new AlertDialog.Builder(this).setTitle("Preparation Mode").setMessage("Prepare every page first. Drag the slim round slider on the right edge down to keep writing below without a new page, and up to return to previous steps. Finger and pen always write. In Clean Recording, board-direct video never captures controls. Tap the top-right corner during recording for Pen/Eraser, pages, Pause/Resume and Stop.").setItems(a,(d,w)->{if(w==0)setStudentView(true);else if(w==1)scrollBoard(1);else if(w==2)scrollBoard(-1);else if(w==3)pagesDialog();else if(w==4)templatesDialog();else if(w==5)voiceDialog();else requestRecord();}).setNegativeButton("Close",null).show();}
  void setStudentView(boolean on){
   studentView=on;showHome(false);
+  if(on)startTeachingFocus();else maybeStopTeachingFocus();
   if(on){moreTools=false;board.selected=null;board.selection.clear();board.invalidate();}
   applyChrome();applyImmersive();updateLabels();
   toast(on?"Student view — clean board. Tap Show controls (top right) to exit":"Controls shown");
@@ -1267,7 +1393,7 @@ public class MainActivity extends Activity{
   String bg=board.page().bg;
   if(bg.equals("white")||bg.equals("unruled")){applyBoard(board.page(),"whiteboard");if(board.color==Color.WHITE)board.color=Color.BLACK;}
   int lw=Math.max(getResources().getConfiguration().screenWidthDp,getResources().getConfiguration().screenHeightDp);
-  board.largeWritingView(StudioTools.largeWritingScale(lw));setTool("pen");live=true;
+  board.largeWritingView(StudioTools.largeWritingScale(lw));setTool("pen");live=true;startTeachingFocus();
   if(joinMeet){
    String saved=prefs().getString("meetLink","");
    setStudentView(true);
@@ -1556,11 +1682,11 @@ public class MainActivity extends Activity{
   }).show();
  }
  public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);loadCalibration();applyOrientationLayout();applyImmersive();if(!live&&!focusMode)applyChrome();board.invalidate();}
- protected void onResume(){super.onResume();applyOrientationRequest();applyImmersive();
+ protected void onResume(){super.onResume();applyOrientationRequest();applyImmersive();if((cleanRec||live||studentView||focusMode)&&teachFocusEnabled&&!teachFocusActive)startTeachingFocus();refreshFocusUi();
   if(live&&meetLaunched){meetLaunched=false;liveChip.setText("● LIVE — back on board");toast("Back on board — if Meet is sharing, students see this screen");}
  }
  protected void onPause(){super.onPause();saveLesson();}
- protected void onDestroy(){saveLesson();if(voiceRecording)stopVoice();if(voicePlayer!=null)voicePlayer.release();if(timerTick!=null)handler.removeCallbacks(timerTick);super.onDestroy();}
+ protected void onDestroy(){saveLesson();if(!RecordingService.recording&&!BoardRecorder.recording)stopTeachingFocus(true);if(voiceRecording)stopVoice();if(voicePlayer!=null)voicePlayer.release();if(timerTick!=null)handler.removeCallbacks(timerTick);super.onDestroy();}
 
  String fmtTime(long ms){long sec=Math.max(0,ms/1000);return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
  public boolean onKeyDown(int code,KeyEvent e){
