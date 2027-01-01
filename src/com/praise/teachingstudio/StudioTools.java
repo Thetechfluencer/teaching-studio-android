@@ -354,4 +354,24 @@ class StudioTools{
  static int boardScrollScreens(float offY,float viewHeight){
   float h=Math.max(1f,viewHeight);return Math.max(0,Math.round((40f-offY)/(h*0.82f)));
  }
+ // v4.1 slim side slider (radio-volume style): drag the round thumb down to
+ // move down the board without limit, drag up to return to previous steps.
+ // Relative scrub: finger delta x gain moves the board; top clamps, bottom
+ // never does. Thumb position is asymptotic so it always reflects depth.
+ static float sliderScrubOffsetY(float offY,float fingerDy){
+  return Math.min(40f,offY-fingerDy*3.0f);
+ }
+ static float sliderThumbFraction(float offY,float viewHeight){
+  float h=Math.max(1f,viewHeight);float depth=Math.max(0f,40f-offY);
+  return depth/(depth+h*1.5f);
+ }
+ // v4.1 writing repair: a finger (or a Deco pen Android reports as finger/
+ // mouse) must ALWAYS write with the pen tool, in page AND continuous mode.
+ // Only an actually-down stylus (palm resting beside it) or an explicit
+ // stylus-only setting the user turned on may stop finger writing.
+ static boolean fingerMayWrite(boolean stylusOnly,boolean stylusDown,boolean palmReject){
+  if(stylusOnly)return false;
+  if(palmReject&&stylusDown)return false;
+  return true;
+ }
 }

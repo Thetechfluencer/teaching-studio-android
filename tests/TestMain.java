@@ -292,6 +292,18 @@ public class TestMain{
   check("auto-scroll near bottom",StudioTools.autoScrollOffsetY(40,800,760)<40);
   check("auto-scroll middle unchanged",StudioTools.autoScrollOffsetY(-500,800,400)==-500);
   check("scroll screens count",StudioTools.boardScrollScreens(40-656,800)==1);
+  // v4.1 slim slider + writing repair
+  check("slider drag down moves board down",StudioTools.sliderScrubOffsetY(40,100)<40);
+  check("slider drag down unlimited",StudioTools.sliderScrubOffsetY(-1000000,100)==-1000300);
+  check("slider drag up clamps at top",StudioTools.sliderScrubOffsetY(0,-100)==40);
+  check("slider thumb at top",StudioTools.sliderThumbFraction(40,800)==0);
+  check("slider thumb moves down with depth",StudioTools.sliderThumbFraction(40-800,800)>0.3f&&StudioTools.sliderThumbFraction(40-800,800)<1);
+  check("slider thumb deeper is lower",StudioTools.sliderThumbFraction(40-8000,800)>StudioTools.sliderThumbFraction(40-800,800));
+  check("finger writes page mode",StudioTools.fingerMayWrite(false,false,true));
+  check("finger writes continuous mode",StudioTools.fingerMayWrite(false,false,false));
+  check("finger writes after stylus lifted",StudioTools.fingerMayWrite(false,false,true));
+  check("palm finger blocked only while stylus down",!StudioTools.fingerMayWrite(false,true,true));
+  check("stylus-only explicit blocks finger",!StudioTools.fingerMayWrite(true,false,true));
   System.out.println("\n"+passed+" passed, "+failed+" failed");
   if(failed>0)System.exit(1);
  }

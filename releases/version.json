@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "4.0",
-  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.0.apk.b64",
-  "sha256": "2ab06a4ded171ee5c604d41025ef939972cd0f65e7760366e62ae178c75c6893",
-  "notes": "v4.0 Obvious unlimited Scroll Down/Scroll Up continuous board on right edge in Preparation and Clean Recording. Finish first/second part, tap Scroll Down, keep writing below without a new page; Scroll Up returns to previous steps. Finger scrolls, pen writes, auto-scroll near bottom. 203 tests passed."
+  "versionCode": 25,
+  "versionName": "4.1",
+  "apkB64Url": "https://raw.githubusercontent.com/Thetechfluencer/teaching-studio-android/main/releases/Teaching-Studio-Android-v4.1.apk.b64",
+  "sha256": "b1b621be1a725fb4ab6744e50b63817bc82be2f094b075b3bb1f577dd8a8758d",
+  "notes": "v4.1 URGENT writing fix: finger and Deco pen always write again in page and long-board mode. Big Scroll Up/Down/Top buttons replaced by a very slim side slider with a small round thumb - drag down to keep going down the board without a new page, drag up for previous steps, long-press for top. 214 tests passed."
 }

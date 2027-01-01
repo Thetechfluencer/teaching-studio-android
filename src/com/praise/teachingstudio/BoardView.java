@@ -1,7 +1,7 @@
 package com.praise.teachingstudio;
 import android.content.Context;import android.graphics.*;import android.view.*;import java.util.*;
 class BoardView extends View{
- interface Listener{void changed();void status(String s);void shapeSuggested(Obj stroke,String shape);default void writing(boolean active){}}
+ interface Listener{void changed();void status(String s);void shapeSuggested(Obj stroke,String shape);default void writing(boolean active){}default void boardMoved(){}}
  Listener listener;Lesson lesson=new Lesson();
  String tool="pen";int revealCount=-1;boolean continuousScroll=false;
  int color=Color.BLACK;float strokeWidth=5,alpha=1;boolean pressureOn=true;float grid=48;
@@ -38,10 +38,17 @@ class BoardView extends View{
  void scrollBoard(int direction){
   continuousScroll=true;
   offY=StudioTools.scrollBoardOffsetY(offY,getHeight(),direction);
-  invalidate();
+  invalidate();if(listener!=null)listener.boardMoved();
   if(listener!=null)listener.status(direction>0?"Scrolled DOWN — keep writing below (screen "+(StudioTools.boardScrollScreens(offY,getHeight())+1)+"). Scroll Up returns to previous steps.":"Scrolled UP — previous steps (screen "+(StudioTools.boardScrollScreens(offY,getHeight())+1)+")");
  }
- void scrollBoardTop(){continuousScroll=true;offY=40;invalidate();if(listener!=null)listener.status("Back to top of board");}
+ void scrollBoardTop(){continuousScroll=true;offY=40;invalidate();if(listener!=null){listener.boardMoved();listener.status("Back to top of board");}}
+ // v4.1 slim slider scrub: drag down = further down the board (unlimited),
+ // drag up = back to previous steps (clamps at top). Writing is unaffected.
+ void scrubBoard(float fingerDy){
+  continuousScroll=true;
+  offY=StudioTools.sliderScrubOffsetY(offY,fingerDy);
+  invalidate();if(listener!=null)listener.boardMoved();
+ }
  void largeWritingView(float s){scale=Math.max(1.0f,Math.min(2.0f,s));offX=24;offY=24;invalidate();}
  void fit(){scale=Math.min(getWidth()/1100f,getHeight()/800f);if(scale<=0)scale=1;offX=20;offY=20;invalidate();}
  float wx(float sx){return (sx-offX)/scale;}float wy(float sy){return (sy-offY)/scale;}
@@ -445,25 +452,18 @@ class BoardView extends View{
   if(action==MotionEvent.ACTION_DOWN&&!writingActive){writingActive=true;if(listener!=null)listener.writing(true);}
   if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)&&writingActive){writingActive=false;if(listener!=null)listener.writing(false);}
   if(stylus){lastStylusAt=System.currentTimeMillis();if(action==MotionEvent.ACTION_DOWN)stylusDown=true;if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)stylusDown=false;}
-  // Palm rejection: while stylus is down (or just lifted), ignore finger drawing.
-  if(!stylus&&toolType==MotionEvent.TOOL_TYPE_FINGER){
-   float touchSize=0,major=0;try{touchSize=e.getSize(0);major=e.getTouchMajor(0);}catch(Exception ex){}
-   boolean largeContact=touchSize>0.22f||major>90;
-   if(palmGuard&&action==MotionEvent.ACTION_DOWN&&e.getPointerCount()<2&&StudioTools.palmGuardReject(true,largeContact,stylusSeen,e.getX(),e.getY(),getWidth(),getHeight(),palmGuardPx)){fingerRejected++;return true;}
-   if(stylusOnly&&e.getPointerCount()<2){fingerRejected++;return true;}
-   if(palmReject&&e.getPointerCount()<2&&(stylusDown||hoverSeen&&System.currentTimeMillis()-lastStylusAt<2500||System.currentTimeMillis()-lastStylusAt<1200||largeContact&&stylusSeen)){fingerRejected++;return true;}
-  }
+  // Palm rejection (v4.1 repair): ONLY while the stylus is actually down.
+  // The old rules rejected finger writing after any stylus use / large
+  // contact / near edges, which could stop writing completely on the
+  // Galaxy A07. A finger, and a Deco pen reported as finger/mouse, writes.
+  if(!stylus&&toolType==MotionEvent.TOOL_TYPE_FINGER&&e.getPointerCount()<2
+     &&!StudioTools.fingerMayWrite(stylusOnly,stylusDown,palmReject)){fingerRejected++;return true;}
   float sx=e.getX(),sy=e.getY();
   if(split&&sx>getWidth()*splitFrac&&e.getPointerCount()<2)return true;
   if(stylus){sx=sx*calibX+calibOffX;sy=sy*calibY+calibOffY;}
-  // v3.9 continuous board: one finger scrolls up/down through long working;
-  // the pen/stylus still writes. Page mode keeps finger writing.
-  if(continuousScroll&&!stylus&&e.getPointerCount()<2){
-   if(action==MotionEvent.ACTION_DOWN){navigating=true;lastX=sx;lastY=sy;}
-   else if(action==MotionEvent.ACTION_MOVE&&navigating){offY=StudioTools.fingerScrollOffsetY(offY,sy-lastY);lastX=sx;lastY=sy;invalidate();}
-   else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)navigating=false;
-   return true;
-  }
+  // v4.1: finger and pen ALWAYS write, page and continuous mode alike.
+  // Moving down/up the long board is done with the slim side slider (or
+  // two-finger pan) — never by stealing one-finger writing.
   if(e.getPointerCount()>=2||tool.equals("pan")){
    if(stylusDown&&e.getPointerCount()>=2)return true; // palm + stylus: keep writing
    if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){navigating=true;lastX=e.getX(0);lastY=e.getY(0);if(e.getPointerCount()>=2)lastDist=dist(e);}
@@ -476,7 +476,8 @@ class BoardView extends View{
   if(action==MotionEvent.ACTION_DOWN){
    // OpenBoard-style: the Deco pen always writes (or erases with eraser end);
    // Select/Hand are finger tools, so pen never opens a selection box.
-   gestureTool=StudioTools.effectiveGestureTool(stylus,toolType==MotionEvent.TOOL_TYPE_ERASER,tool);
+   boolean penLike=stylus||toolType==MotionEvent.TOOL_TYPE_MOUSE;
+   gestureTool=StudioTools.effectiveGestureTool(penLike,toolType==MotionEvent.TOOL_TYPE_ERASER,tool);
   }
   String gt=gestureTool==null?tool:gestureTool;
   boolean erasing=gt.equals("eraser")||toolType==MotionEvent.TOOL_TYPE_ERASER;
@@ -514,7 +515,8 @@ class BoardView extends View{
      float hx=wx(hsx),hy=wy(hsy),ht=tilt;try{ht=e.getHistoricalAxisValue(MotionEvent.AXIS_TILT,i);}catch(Exception ex){}
      addInk(hx,hy,e.getHistoricalPressure(i),ht,false);}
    addInk(x,y,pressure,tilt,false);
-   if(continuousScroll)offY=StudioTools.autoScrollOffsetY(offY,getHeight(),sy);
+   // v4.1: no auto-scroll while writing (it shifted the board on every
+   // move event near the bottom and stretched/lost strokes).
    invalidate();}
   }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
    if(gt.equals("lasso")&&lasso!=null){
